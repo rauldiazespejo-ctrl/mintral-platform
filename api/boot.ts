@@ -1,0 +1,61 @@
+import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import type { HttpBindings } from "@hono/node-server";
+import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
+import { appRouter } from "./router";
+import { createContext } from "./context";
+import { env } from "./lib/env";
+import { createOAuthCallbackHandler } from "./kimi/auth";
+import { Paths } from "@contracts/constants";
+import health from "./routes/health";
+import { securityHeaders, corsMiddleware, correlationId, requestLogger, validateContentType, generalRateLimit, aiRateLimit } from "./lib/security";
+import { logger } from "./lib/logger";
+
+const app = new Hono<{ Bindings: HttpBindings }>();
+
+// Security middlewares (applied globally)
+app.use(correlationId());
+app.use(requestLogger());
+app.use(securityHeaders());
+app.use(corsMiddleware());
+app.use(validateContentType());
+app.use(bodyLimit({ maxSize: 50 * 1024 * 1024 }));
+
+// Health checks (no rate limiting)
+app.route("/", health);
+
+// OAuth callback
+app.get(Paths.oauthCallback, createOAuthCallbackHandler());
+
+// Rate limiting for AI endpoints
+app.use("/api/trpc/ai.parseDocument", aiRateLimit);
+app.use("/api/trpc/ai.generateAPU", aiRateLimit);
+app.use("/api/trpc/ai.predictCost", aiRateLimit);
+
+// General rate limiting for all tRPC endpoints
+app.use("/api/trpc/*", generalRateLimit);
+
+// tRPC handler
+app.use("/api/trpc/*", async (c) => {
+  return fetchRequestHandler({
+    endpoint: "/api/trpc",
+    req: c.req.raw,
+    router: appRouter,
+    createContext,
+  });
+});
+
+app.all("/api/*", (c) => c.json({ error: "Not Found" }, 404));
+
+export default app;
+
+if (env.isProduction) {
+  const { serve } = await import("@hono/node-server");
+  const { serveStaticFiles } = await import("./lib/vite");
+  serveStaticFiles(app);
+
+  const port = parseInt(process.env.PORT || "3000");
+  serve({ fetch: app.fetch, port }, () => {
+    console.log(`Server running on http://localhost:${port}/`);
+  });
+}
