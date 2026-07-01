@@ -1,0 +1,313 @@
+import { z } from "zod";
+import { createRouter, publicQuery } from "./middleware";
+import { getDb } from "./queries/connection";
+import { cronogramaItems, cronogramaActividadLog, cronogramaAlertas } from "../db/schema";
+import { eq, and, desc, sql, isNotNull, isNull, lt, gte } from "drizzle-orm";
+
+export const cronogramaRouter = createRouter({
+  // List items by project with optional filters
+  list: publicQuery
+    .input(z.object({
+      projectId: z.number().optional(),
+      tipoDocumento: z.enum(["calidad", "hse", "medio_ambiente", "revision_presupuesto", "aprobacion_presupuesto", "todos"]).optional(),
+      estado: z.enum(["pendiente", "en_progreso", "en_revision", "aprobado", "rechazado", "completado", "atrasado", "todos"]).optional(),
+    }).optional())
+    .query(async ({ input }) => {
+      const db = getDb();
+      const conditions = [];
+      if (input?.projectId) conditions.push(eq(cronogramaItems.projectId, input.projectId));
+      if (input?.tipoDocumento && input.tipoDocumento !== "todos") conditions.push(eq(cronogramaItems.tipoDocumento, input.tipoDocumento));
+      if (input?.estado && input.estado !== "todos") conditions.push(eq(cronogramaItems.estado, input.estado));
+
+      return db.select().from(cronogramaItems)
+        .where(conditions.length > 0 ? and(...conditions) : undefined)
+        .orderBy(cronogramaItems.fechaLimite);
+    }),
+
+  // Get single item by ID
+  getById: publicQuery
+    .input(z.object({ id: z.number() }))
+    .query(async ({ input }) => {
+      const db = getDb();
+      const [item] = await db.select().from(cronogramaItems).where(eq(cronogramaItems.id, input.id));
+      return item ?? null;
+    }),
+
+  // Create item
+  create: publicQuery
+    .input(z.object({
+      projectId: z.number().optional(),
+      tipoDocumento: z.enum(["calidad", "hse", "medio_ambiente", "revision_presupuesto", "aprobacion_presupuesto"]),
+      nombre: z.string().min(1),
+      descripcion: z.string().optional(),
+      responsable: z.string().optional(),
+      responsableEmail: z.string().optional(),
+      fechaInicio: z.string().optional(),
+      fechaLimite: z.string().optional(),
+      diasAlertar: z.number().default(3),
+      dependenciaId: z.number().optional(),
+      prioridad: z.enum(["baja", "media", "alta", "critica"]).default("media"),
+      estado: z.enum(["pendiente", "en_progreso", "en_revision", "aprobado", "rechazado", "completado", "atrasado"]).default("pendiente"),
+      progresoPorcentaje: z.number().default(0),
+      notas: z.string().optional(),
+    }))
+    .mutation(async ({ input }) => {
+      const db = getDb();
+      const [result] = await db.insert(cronogramaItems).values({
+        ...input,
+        fechaInicio: input.fechaInicio ? new Date(input.fechaInicio) : undefined,
+        fechaLimite: input.fechaLimite ? new Date(input.fechaLimite) : undefined,
+      }).$returningId();
+
+      // Log activity
+      await db.insert(cronogramaActividadLog).values({
+        itemId: result.id,
+        accion: "creo",
+        descripcion: `Documento "${input.nombre}" creado`,
+      });
+
+      return { id: result.id };
+    }),
+
+  // Update item
+  update: publicQuery
+    .input(z.object({
+      id: z.number(),
+      nombre: z.string().optional(),
+      descripcion: z.string().optional(),
+      responsable: z.string().optional(),
+      responsableEmail: z.string().optional(),
+      etapa: z.enum(["elaboracion", "revision", "aprobacion", "completado", "atrasado"]).optional(),
+      fechaInicio: z.string().optional(),
+      fechaLimite: z.string().optional(),
+      diasAlertar: z.number().optional(),
+      prioridad: z.enum(["baja", "media", "alta", "critica"]).optional(),
+      estado: z.enum(["pendiente", "en_progreso", "en_revision", "aprobado", "rechazado", "completado", "atrasado"]).optional(),
+      progresoPorcentaje: z.number().optional(),
+      notas: z.string().optional(),
+    }))
+    .mutation(async ({ input }) => {
+      const db = getDb();
+      const { id, fechaInicio, fechaLimite, ...data } = input;
+
+      await db.update(cronogramaItems).set({
+        ...data,
+        ...(fechaInicio ? { fechaInicio: new Date(fechaInicio) } : {}),
+        ...(fechaLimite ? { fechaLimite: new Date(fechaLimite) } : {}),
+      }).where(eq(cronogramaItems.id, id));
+
+      // Log activity
+      await db.insert(cronogramaActividadLog).values({
+        itemId: id,
+        accion: "edito",
+        descripcion: `Documento actualizado`,
+      });
+
+      return { success: true };
+    }),
+
+  // Delete item
+  delete: publicQuery
+    .input(z.object({ id: z.number() }))
+    .mutation(async ({ input }) => {
+      const db = getDb();
+      await db.delete(cronogramaActividadLog).where(eq(cronogramaActividadLog.itemId, input.id));
+      await db.delete(cronogramaAlertas).where(eq(cronogramaAlertas.itemId, input.id));
+      await db.delete(cronogramaItems).where(eq(cronogramaItems.id, input.id));
+      return { success: true };
+    }),
+
+  // Batch create from template
+  batchCreate: publicQuery
+    .input(z.object({
+      projectId: z.number().optional(),
+      template: z.enum(["calidad", "hse", "medio_ambiente", "presupuesto", "todas"]),
+      fechaInicioBase: z.string(),
+    }))
+    .mutation(async ({ input }) => {
+      const db = getDb();
+      const { projectId, template, fechaInicioBase } = input;
+      const baseDate = new Date(fechaInicioBase);
+
+      const addDays = (date: Date, days: number) => {
+        const d = new Date(date);
+        d.setDate(d.getDate() + days);
+        return d;
+      };
+
+      const templates: Record<string, Array<{
+        tipoDocumento: "calidad" | "hse" | "medio_ambiente" | "revision_presupuesto" | "aprobacion_presupuesto";
+        nombre: string;
+        descripcion: string;
+        responsable: string;
+        prioridad: "baja" | "media" | "alta" | "critica";
+        diasOffset: number;
+        duracionDias: number;
+      }>> = {
+        calidad: [
+          { tipoDocumento: "calidad", nombre: "Certificado ISO 9001", descripcion: "Certificación de sistema de gestión de calidad", responsable: "Carlos Méndez", prioridad: "alta", diasOffset: 0, duracionDias: 14 },
+          { tipoDocumento: "calidad", nombre: "Certificado ISO 14001", descripcion: "Certificación de sistema de gestión ambiental", responsable: "Carlos Méndez", prioridad: "alta", diasOffset: 0, duracionDias: 14 },
+          { tipoDocumento: "calidad", nombre: "Manual de Calidad", descripcion: "Manual del sistema de gestión de calidad del proyecto", responsable: "Ana Rojas", prioridad: "media", diasOffset: 7, duracionDias: 10 },
+          { tipoDocumento: "calidad", nombre: "Procedimientos de Control de Calidad", descripcion: "Procedimientos específicos de control de calidad para el proyecto", responsable: "Ana Rojas", prioridad: "media", diasOffset: 14, duracionDias: 10 },
+          { tipoDocumento: "calidad", nombre: "Plan de Calidad del Proyecto", descripcion: "Plan detallado de calidad para la ejecución del proyecto", responsable: "Pedro Vega", prioridad: "alta", diasOffset: 3, duracionDias: 7 },
+        ],
+        hse: [
+          { tipoDocumento: "hse", nombre: "Plan de Seguridad y Salud Ocupacional", descripcion: "Plan de seguridad y salud ocupacional para la faena", responsable: "Pedro Vega", prioridad: "critica", diasOffset: 0, duracionDias: 10 },
+          { tipoDocumento: "hse", nombre: "Análisis de Riesgos (ARMP)", descripcion: "Análisis de riesgos de la actividad minera", responsable: "Pedro Vega", prioridad: "critica", diasOffset: 5, duracionDias: 7 },
+          { tipoDocumento: "hse", nombre: "Registro SERNAGEOMIN", descripcion: "Registro ante el Servicio Nacional de Geología y Minería", responsable: "Carlos Méndez", prioridad: "alta", diasOffset: 0, duracionDias: 21 },
+          { tipoDocumento: "hse", nombre: "Plan de Emergencias", descripcion: "Plan de respuesta a emergencias en faena minera", responsable: "Laura Díaz", prioridad: "alta", diasOffset: 3, duracionDias: 10 },
+          { tipoDocumento: "hse", nombre: "Protocolos Trabajo en Altura", descripcion: "Protocolos de trabajo seguro en altura", responsable: "Laura Díaz", prioridad: "alta", diasOffset: 7, duracionDias: 7 },
+          { tipoDocumento: "hse", nombre: "Seguros Responsabilidad Civil", descripcion: "Pólizas de seguro de responsabilidad civil", responsable: "Carlos Méndez", prioridad: "alta", diasOffset: 0, duracionDias: 14 },
+        ],
+        medio_ambiente: [
+          { tipoDocumento: "medio_ambiente", nombre: "Declaración de Impacto Ambiental (DIA)", descripcion: "Declaración de impacto ambiental ante SEA", responsable: "Ana Rojas", prioridad: "critica", diasOffset: 0, duracionDias: 30 },
+          { tipoDocumento: "medio_ambiente", nombre: "Plan de Cierre de Faena", descripcion: "Plan de cierre y post-cierre de la faena minera", responsable: "Pedro Vega", prioridad: "alta", diasOffset: 7, duracionDias: 14 },
+          { tipoDocumento: "medio_ambiente", nombre: "Plan de Manejo de Residuos", descripcion: "Plan de manejo de residuos peligrosos y no peligrosos", responsable: "Laura Díaz", prioridad: "media", diasOffset: 5, duracionDias: 10 },
+          { tipoDocumento: "medio_ambiente", nombre: "Plan de Prevención de Impactos", descripcion: "Plan de prevención y mitigación de impactos ambientales", responsable: "Ana Rojas", prioridad: "alta", diasOffset: 10, duracionDias: 10 },
+        ],
+        presupuesto: [
+          { tipoDocumento: "revision_presupuesto", nombre: "Elaboración Presupuesto Base", descripcion: "Elaboración del presupuesto base del proyecto", responsable: "Carlos Méndez", prioridad: "critica", diasOffset: 0, duracionDias: 10 },
+          { tipoDocumento: "revision_presupuesto", nombre: "Revisión Técnica Ingeniería", descripcion: "Revisión técnica por el equipo de ingeniería", responsable: "Pedro Vega", prioridad: "alta", diasOffset: 5, duracionDias: 7 },
+          { tipoDocumento: "revision_presupuesto", nombre: "Ajuste por Parámetros Variables", descripcion: "Ajuste del presupuesto por variables de mercado", responsable: "Carlos Méndez", prioridad: "alta", diasOffset: 10, duracionDias: 5 },
+          { tipoDocumento: "aprobacion_presupuesto", nombre: "Revisión Comercial", descripcion: "Revisión comercial del presupuesto", responsable: "Ana Rojas", prioridad: "media", diasOffset: 15, duracionDias: 5 },
+          { tipoDocumento: "aprobacion_presupuesto", nombre: "Aprobación Final y Firma", descripcion: "Aprobación final y firma del presupuesto", responsable: "Carlos Méndez", prioridad: "critica", diasOffset: 20, duracionDias: 3 },
+        ],
+      };
+
+      let itemsToInsert: Array<typeof templates[string][number]> = [];
+      if (template === "todas") {
+        itemsToInsert = [...templates.calidad, ...templates.hse, ...templates.medio_ambiente, ...templates.presupuesto];
+      } else if (template === "presupuesto") {
+        itemsToInsert = [...templates.presupuesto];
+      } else {
+        itemsToInsert = templates[template] ?? [];
+      }
+
+      const dependenciaIds: Record<string, number> = {};
+      let insertedCount = 0;
+
+      for (const item of itemsToInsert) {
+        const fechaInicio = addDays(baseDate, item.diasOffset);
+        const fechaLimite = addDays(fechaInicio, item.duracionDias);
+
+        const [result] = await db.insert(cronogramaItems).values({
+          projectId,
+          tipoDocumento: item.tipoDocumento,
+          nombre: item.nombre,
+          descripcion: item.descripcion,
+          responsable: item.responsable,
+          prioridad: item.prioridad,
+          fechaInicio,
+          fechaLimite,
+          estado: "pendiente" as const,
+          etapa: "elaboracion" as const,
+          progresoPorcentaje: 0,
+          diasAlertar: 3,
+        }).$returningId();
+
+        dependenciaIds[item.nombre] = result.id;
+        insertedCount++;
+      }
+
+      return { success: true, count: insertedCount };
+    }),
+
+  // Update progress / advance stage
+  avanzarEtapa: publicQuery
+    .input(z.object({
+      id: z.number(),
+      nuevaEtapa: z.enum(["elaboracion", "revision", "aprobacion", "completado"]),
+      progresoPorcentaje: z.number().optional(),
+      notas: z.string().optional(),
+    }))
+    .mutation(async ({ input }) => {
+      const db = getDb();
+      const { id, nuevaEtapa, progresoPorcentaje, notas } = input;
+
+      const updates: Record<string, unknown> = { etapa: nuevaEtapa };
+      if (progresoPorcentaje !== undefined) updates.progresoPorcentaje = progresoPorcentaje;
+      if (notas !== undefined) updates.notas = notas;
+      if (nuevaEtapa === "completado") {
+        updates.estado = "completado";
+        updates.fechaCompletado = new Date();
+      }
+
+      await db.update(cronogramaItems).set(updates).where(eq(cronogramaItems.id, id));
+
+      await db.insert(cronogramaActividadLog).values({
+        itemId: id,
+        accion: "avanzo_etapa",
+        descripcion: `Etapa avanzada a "${nuevaEtapa}"${progresoPorcentaje !== undefined ? ` - Progreso: ${progresoPorcentaje}%` : ""}`,
+      });
+
+      return { success: true };
+    }),
+
+  // Add comment to item
+  comentar: publicQuery
+    .input(z.object({
+      itemId: z.number(),
+      comentario: z.string().min(1),
+      usuario: z.string().optional(),
+    }))
+    .mutation(async ({ input }) => {
+      const db = getDb();
+      await db.insert(cronogramaActividadLog).values({
+        itemId: input.itemId,
+        usuario: input.usuario,
+        accion: "comento",
+        descripcion: input.comentario,
+      });
+      return { success: true };
+    }),
+
+  // Get alerts for project
+  alertas: publicQuery
+    .input(z.object({ projectId: z.number().optional() }).optional())
+    .query(async ({ input }) => {
+      const db = getDb();
+      return db.select().from(cronogramaAlertas)
+        .orderBy(desc(cronogramaAlertas.createdAt));
+    }),
+
+  // Mark alert as read
+  marcarAlertaLeida: publicQuery
+    .input(z.object({ id: z.number() }))
+    .mutation(async ({ input }) => {
+      const db = getDb();
+      await db.update(cronogramaAlertas).set({ leida: 1 }).where(eq(cronogramaAlertas.id, input.id));
+      return { success: true };
+    }),
+
+  // Get activity log for item
+  actividadLog: publicQuery
+    .input(z.object({ itemId: z.number() }))
+    .query(async ({ input }) => {
+      const db = getDb();
+      return db.select().from(cronogramaActividadLog)
+        .where(eq(cronogramaActividadLog.itemId, input.itemId))
+        .orderBy(desc(cronogramaActividadLog.createdAt));
+    }),
+
+  // Get stats summary
+  stats: publicQuery.query(async () => {
+    const db = getDb();
+    const items = await db.select().from(cronogramaItems);
+    return {
+      total: items.length,
+      completados: items.filter(i => i.estado === "completado").length,
+      enProgreso: items.filter(i => i.estado === "en_progreso").length,
+      pendientes: items.filter(i => i.estado === "pendiente").length,
+      atrasados: items.filter(i => i.estado === "atrasado").length,
+      enRevision: items.filter(i => i.estado === "en_revision").length,
+      porTipo: {
+        calidad: items.filter(i => i.tipoDocumento === "calidad").length,
+        hse: items.filter(i => i.tipoDocumento === "hse").length,
+        medioAmbiente: items.filter(i => i.tipoDocumento === "medio_ambiente").length,
+        revisionPresupuesto: items.filter(i => i.tipoDocumento === "revision_presupuesto").length,
+        aprobacionPresupuesto: items.filter(i => i.tipoDocumento === "aprobacion_presupuesto").length,
+      },
+      alertasActivas: 0,
+    };
+  }),
+});
