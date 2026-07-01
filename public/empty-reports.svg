@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200" fill="none">
+  <rect width="200" height="200" rx="12" fill="#141d35"/>
+  <rect x="45" y="50" width="80" height="100" rx="5" fill="#1a2642" stroke="#223055" stroke-width="1.5" transform="rotate(-5 85 100)"/>
+  <rect x="55" y="45" width="80" height="100" rx="5" fill="#1a2642" stroke="#223055" stroke-width="1.5" transform="rotate(3 95 95)"/>
+  <rect x="50" y="40" width="80" height="100" rx="5" fill="#1a2642" stroke="#f59e0b" stroke-width="1.5" opacity="0.9"/>
+  <line x1="60" y1="55" x2="110" y2="55" stroke="#5a6d8a" stroke-width="2" stroke-linecap="round"/>
+  <line x1="60" y1="65" x2="100" y2="65" stroke="#5a6d8a" stroke-width="2" stroke-linecap="round"/>
+  <line x1="60" y1="75" x2="105" y2="75" stroke="#5a6d8a" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="125" cy="125" r="35" fill="#223055" stroke="#2d3d66" stroke-width="2"/>
+  <path d="M125 125L125 95A30 30 0 0 1 155 125Z" fill="#f59e0b" opacity="0.3" stroke="#f59e0b" stroke-width="1"/>
+  <path d="M125 125L155 125A30 30 0 0 1 95 125Z" fill="#3b82f6" opacity="0.3" stroke="#3b82f6" stroke-width="1"/>
+  <path d="M125 125L95 125A30 30 0 0 1 125 95Z" fill="#10b981" opacity="0.2" stroke="#10b981" stroke-width="1"/>
+  <circle cx="125" cy="125" r="3" fill="#f59e0b" opacity="0.6"/>
+  <rect x="115" y="155" width="20" height="4" rx="2" fill="#5a6d8a" opacity="0.5"/>
+  <rect x="110" y="162" width="30" height="4" rx="2" fill="#5a6d8a" opacity="0.4"/>
+</svg>
