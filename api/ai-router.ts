@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { createRouter, publicQuery } from "./middleware";
+import { createRouter, authedQuery } from "./middleware";
 import { chatCompletion, hasOpenAIKey } from "./lib/openai";
 import { aiLogger, errorLogger } from "./lib/logger";
 
@@ -173,8 +173,8 @@ function generatePredictCost(input: any) {
 export const aiRouter = createRouter({
 
   // ─── PARSE DOCUMENT ────────────────────────────────────
-  parseDocument: publicQuery
-    .input(z.object({ content: z.string().min(10), projectName: z.string().optional() }))
+  parseDocument: authedQuery
+    .input(z.object({ content: z.string().min(10), projectName: z.string().max(255).optional() }))
     .mutation(async ({ input }) => {
       const startTime = Date.now();
       if (hasOpenAIKey()) {
@@ -196,8 +196,8 @@ export const aiRouter = createRouter({
     }),
 
   // ─── GENERATE APU ──────────────────────────────────────
-  generateAPU: publicQuery
-    .input(z.object({ description: z.string().min(5), altitud: z.string().optional(), clima: z.string().optional(), turno: z.string().optional() }))
+  generateAPU: authedQuery
+    .input(z.object({ description: z.string().min(5), altitud: z.string().max(255).optional(), clima: z.string().max(255).optional(), turno: z.string().max(255).optional() }))
     .mutation(async ({ input }) => {
       const startTime = Date.now();
       if (hasOpenAIKey()) {
@@ -223,8 +223,8 @@ export const aiRouter = createRouter({
     }),
 
   // ─── SEARCH HISTORICAL PRICES ─────────────────────────
-  searchHistoricalPrices: publicQuery
-    .input(z.object({ query: z.string().optional(), category: z.string().optional(), region: z.string().optional(), limit: z.number().min(1).max(100).default(20), offset: z.number().min(0).default(0) }))
+  searchHistoricalPrices: authedQuery
+    .input(z.object({ query: z.string().max(255).optional(), category: z.string().max(255).optional(), region: z.string().max(255).optional(), limit: z.number().min(1).max(100).default(20), offset: z.number().min(0).default(0) }))
     .query(({ input }) => {
       const all = getHistoricalPrices();
       let results = all;
@@ -240,7 +240,7 @@ export const aiRouter = createRouter({
     }),
 
   // ─── PREDICT COST ─────────────────────────────────────
-  predictCost: publicQuery
+  predictCost: authedQuery
     .input(z.object({ projectType: z.enum(["superficie", "subterranea", "industrial", "obra_civil"]), altitud: z.number().optional(), distanciaSantiago: z.number().optional(), volumen: z.number().optional(), numTrabajadores: z.number().optional() }))
     .mutation(async ({ input }) => {
       const startTime = Date.now();
@@ -276,7 +276,7 @@ export const aiRouter = createRouter({
     }),
 
   // ─── GET STATS ────────────────────────────────────────
-  getStats: publicQuery.query(() => {
+  getStats: authedQuery.query(() => {
     return { totalAnalyses: 1247, totalAPUs: 856, totalPredictions: 432, documentsParsed: 312 };
   }),
 });

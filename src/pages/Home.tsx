@@ -1,6 +1,7 @@
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useMemo } from 'react'
 import { Link } from 'react-router'
 import { motion } from 'framer-motion'
+import { useAuth } from '@/hooks/useAuth'
 import {
  FileSpreadsheet,
  Banknote,
@@ -269,11 +270,11 @@ function formatCLP(amount: number): string {
 function getStatusBadgeClass(status: string) {
  switch (status) {
  case 'Ganado': return 'bg-success-bg text-success'
- case 'Enviado': return 'bg-[#d4a373]/15 text-#d4a373'
+	 case 'Enviado': return 'bg-[#d4a373]/15 text-[#d4a373]'
  case 'En Revisión': return 'bg-warning-bg text-warning'
  case 'Borrador': return 'bg-info-bg text-info'
  case 'Perdido': return 'bg-error-bg text-error'
- default: return '#111111 text-[#a1a1a1]'
+	 default: return 'bg-[#111111] text-[#a1a1a1]'
  }
 }
 
@@ -282,7 +283,7 @@ function getAlertSeverityClasses(severity: string) {
  case 'critical': return { border: 'border-l-error', badge: 'bg-error-bg text-error', dot: 'bg-error' }
  case 'warning': return { border: 'border-l-warning', badge: 'bg-warning-bg text-warning', dot: 'bg-warning' }
  case 'info': return { border: 'border-l-info', badge: 'bg-info-bg text-info', dot: 'bg-info' }
- default: return { border: 'border-l-[#1a1a1a]', badge: '#111111 text-[#a1a1a1]', dot: 'bg-[#666666]' }
+	 default: return { border: 'border-l-[#1a1a1a]', badge: 'bg-[#111111] text-[#a1a1a1]', dot: 'bg-[#666666]' }
  }
 }
 
@@ -301,7 +302,7 @@ function getActivityDotColor(type: string) {
 function CustomTooltip({ active, payload, label }: { active?: boolean; payload?: Array<{ name: string; value: number; color: string }>; label?: string }) {
  if (!active || !payload || !payload.length) return null
  return (
- <div className="#171717 border #1f1f1f rounded-lg px-3 py-2.5 shadow-lg">
+	 <div className="bg-[#171717] border-[#1f1f1f] rounded-lg px-3 py-2.5 shadow-lg">
  <p className="text-caption text-[#666666] mb-1.5">{label}</p>
  {payload.map((entry, i) => (
  <div key={i} className="flex items-center gap-2 text-body-sm">
@@ -372,6 +373,13 @@ export default function Home() {
  const [timeRange, setTimeRange] = useState<'3M' | '6M' | '12M' | 'TODO'>('12M')
  const [alertFilter, setAlertFilter] = useState<'Todas' | 'Críticas' | 'Advertencias'>('Todas')
  const { ref: kpiRef, isInView } = useInView()
+ const { user } = useAuth()
+
+ const userName = user?.name || 'Usuario'
+ const currentDate = useMemo(
+   () => new Date().toLocaleDateString('es-CL', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }),
+   []
+ )
 
  const filteredAlerts = alertFilter === 'Todas'
  ? priceAlertsData
@@ -398,7 +406,7 @@ export default function Home() {
  <div className="space-y-4 md:space-y-6">
  {/* ─── Section 1: Hero Banner ─── */}
  <FadeIn>
- <div className="relative rounded-xl overflow-hidden border #1f1f1f">
+	 <div className="relative rounded-xl overflow-hidden border-[#1f1f1f]">
  {/* Background pattern */}
  <div
  className="absolute inset-0 opacity-5 pointer-events-none"
@@ -408,15 +416,15 @@ export default function Home() {
 
  <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 md:gap-6 p-4 md:p-7 lg:px-8">
  <div>
- <p className="text-overline text-#d4a373 uppercase tracking-widest mb-2">
+	 <p className="text-overline text-[#d4a373] uppercase tracking-widest mb-2">
  Panel de Control
  </p>
- <h1 className="text-display text-[#ededed] mb-2">
- Bienvenido, José!
- </h1>
- <p className="text-body text-[#a1a1a1]">
- Martes, 14 de enero de 2025
- </p>
+	 <h1 className="text-display text-[#ededed] mb-2">
+	 Bienvenido, {userName}!
+	 </h1>
+	 <p className="text-body text-[#a1a1a1]">
+	 {currentDate.charAt(0).toUpperCase() + currentDate.slice(1)}
+	 </p>
  <p className="text-body-sm text-[#a1a1a1] mt-1">
  Tienes 3 presupuestos activos y 2 licitaciones próximas a vencer.
  </p>
@@ -424,21 +432,21 @@ export default function Home() {
  <div className="flex flex-wrap gap-3">
  <Link
  to="/proyectos"
- className="inline-flex items-center gap-2 text-white px-5 py-2.5 rounded-lg text-body font-semibold hover: transition-all duration-200"
+	 className="inline-flex items-center gap-2 text-white px-5 py-2.5 rounded-lg text-body font-semibold hover:opacity-90 transition-all duration-200"
  >
  <Plus className="w-4 h-4" strokeWidth={2} />
  Nuevo Proyecto
  </Link>
  <Link
- to="/presupuesto"
- className="inline-flex items-center gap-2 #171717 text-[#ededed] border #1f1f1f px-5 py-2.5 rounded-lg text-body font-medium hover:#111111 transition-all duration-200"
+	 to="/presupuesto"
+	 className="inline-flex items-center gap-2 bg-[#171717] text-[#ededed] border-[#1f1f1f] px-5 py-2.5 rounded-lg text-body font-medium hover:bg-[#111111] transition-all duration-200"
  >
  <FilePlus className="w-4 h-4" strokeWidth={1.5} />
  Nuevo Presupuesto
  </Link>
  <Link
- to="/ia/pliegos"
- className="inline-flex items-center gap-2 #171717 text-[#ededed] border #1f1f1f px-5 py-2.5 rounded-lg text-body font-medium hover:#111111 transition-all duration-200"
+	 to="/ia/pliegos"
+	 className="inline-flex items-center gap-2 bg-[#171717] text-[#ededed] border-[#1f1f1f] px-5 py-2.5 rounded-lg text-body font-medium hover:bg-[#111111] transition-all duration-200"
  >
  <ScanEye className="w-4 h-4" strokeWidth={1.5} />
  Analizar Pliego
@@ -453,8 +461,8 @@ export default function Home() {
  <KPICard
  icon={FileSpreadsheet}
  iconBg="bg-[#d4a373]/15"
- iconColor="text-#d4a373"
- label="Presupuestos Activos"
+	 iconColor="text-[#d4a373]"
+	 label="Presupuestos Activos"
  displayValue={budgetCount}
  trend="+3 este mes"
  trendColor="text-success"
@@ -479,8 +487,8 @@ export default function Home() {
  <KPICard
  icon={Banknote}
  iconBg="bg-[#d4a373]/15"
- iconColor="text-#d4a373"
- label="Monto en Licitaciones"
+	 iconColor="text-[#d4a373]"
+	 label="Monto en Licitaciones"
  displayValue={bidAmount}
  trend="+18% vs mes anterior"
  trendColor="text-success"
@@ -512,7 +520,7 @@ export default function Home() {
  trendColor="text-success"
  delay={0.1}
  >
- <div className="w-full h-1 #111111 rounded-full mt-3 overflow-hidden">
+	 <div className="w-full h-1 bg-[#111111] rounded-full mt-3 overflow-hidden">
  <motion.div
  initial={{ width: 0 }}
  animate={{ width: '34.2%' }}
@@ -555,7 +563,7 @@ export default function Home() {
  <h2 className="text-h2 text-[#ededed]">Evolución de Presupuestos</h2>
  <p className="text-caption text-[#666666] mt-1">Últimos 12 meses</p>
  </div>
- <div className="flex items-center gap-1 #0a0a0a rounded-lg p-1">
+ <div className="flex items-center gap-1 bg-[#0a0a0a] rounded-lg p-1">
  {(['3M', '6M', '12M', 'TODO'] as const).map((range) => (
  <button
  key={range}
@@ -563,8 +571,8 @@ export default function Home() {
  className={cn(
  'px-3 py-1.5 rounded-md text-caption font-medium transition-all',
  timeRange === range
- ? '#171717 text-#d4a373 border-b-2 border-[#d4a373]'
- : 'text-[#a1a1a1] hover:text-[#ededed] hover:#171717'
+ ? 'bg-[#171717] text-[#d4a373] border-b-2 border-[#d4a373]'
+ : 'text-[#a1a1a1] hover:text-[#ededed] hover:bg-[#171717]'
  )}
  >
  {range}
@@ -686,7 +694,7 @@ export default function Home() {
  <h2 className="text-h2 text-[#ededed]">Costos Estimados vs Reales</h2>
  <p className="text-caption text-[#666666] mt-1">Proyectos finalizados últimos 6 meses</p>
  </div>
- <button className="flex items-center gap-2 #0a0a0a border #1f1f1f px-3 py-1.5 rounded-lg text-body-sm text-[#a1a1a1] hover:#171717 transition-colors">
+	 <button className="flex items-center gap-2 bg-[#0a0a0a] border-[#1f1f1f] px-3 py-1.5 rounded-lg text-body-sm text-[#a1a1a1] hover:bg-[#171717] transition-colors">
  Todos los proyectos
  <ChevronRight className="w-4 h-4" />
  </button>
@@ -745,13 +753,13 @@ export default function Home() {
  <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: item.color }} />
  <span className="text-body-sm text-[#a1a1a1]">{item.status}</span>
  </div>
- <span className="text-body-sm font-mono font-medium text-[#ededed] #171717 px-2 py-0.5 rounded-md">
+	 <span className="text-body-sm font-mono font-medium text-[#ededed] bg-[#171717] px-2 py-0.5 rounded-md">
  {item.count}
  </span>
  </div>
  ))}
  </div>
- <div className="mt-4 pt-4 border-t #1f1f1f">
+	 <div className="mt-4 pt-4 border-t-[#1f1f1f]">
  <p className="text-body-sm text-[#666666] text-center">44 proyectos en total</p>
  </div>
  </div>
@@ -770,23 +778,23 @@ export default function Home() {
  <h2 className="text-h2 text-[#ededed]">Alertas de Precios</h2>
  </div>
  <div className="flex items-center gap-3">
- <div className="flex items-center gap-1 #0a0a0a rounded-lg p-1">
- {(['Todas', 'Críticas', 'Advertencias'] as const).map((filter) => (
+	 <div className="flex items-center gap-1 bg-[#0a0a0a] rounded-lg p-1">
+	 {(['Todas', 'Críticas', 'Advertencias'] as const).map((filter) => (
  <button
  key={filter}
  onClick={() => setAlertFilter(filter)}
  className={cn(
  'px-3 py-1.5 rounded-md text-caption font-medium transition-all',
  alertFilter === filter
- ? '#171717 text-#d4a373'
- : 'text-[#a1a1a1] hover:text-[#ededed] hover:#171717'
+ ? 'bg-[#171717] text-[#d4a373]'
+ : 'text-[#a1a1a1] hover:text-[#ededed] hover:bg-[#171717]'
  )}
  >
  {filter}
  </button>
  ))}
  </div>
- <button className="text-caption text-#d4a373 hover:text-#d4a373-light flex items-center gap-1 transition-colors">
+ <button className="text-caption text-[#d4a373] hover:text-[#d4a373]-light flex items-center gap-1 transition-colors">
  Ver todas <ArrowRight className="w-3.5 h-3.5" />
  </button>
  </div>
@@ -804,7 +812,7 @@ export default function Home() {
  transition={{ duration: 0.3, delay: i * 0.08, ease: enterEase }}
  whileHover={{ y: -2, boxShadow: '0 8px 32px rgba(0,0,0,0.3)' }}
  className={cn(
- 'flex-shrink-0 w-[280px] #0a0a0a border #1f1f1f rounded-lg p-4 border-l-[3px] snap-start transition-all duration-200',
+	 'flex-shrink-0 w-[280px] bg-[#0a0a0a] border-[#1f1f1f] rounded-lg p-4 border-l-[3px] snap-start transition-all duration-200',
  classes.border
  )}
  >
@@ -821,7 +829,7 @@ export default function Home() {
  <ArrowRight className="w-3 h-3 text-[#666666]" />
  <span className="font-mono text-caption text-error font-medium">{alert.newPrice}</span>
  </div>
- <button className="text-caption text-#d4a373 hover:text-#d4a373-light flex items-center gap-1 transition-colors">
+ <button className="text-caption text-[#d4a373] hover:text-[#d4a373]-light flex items-center gap-1 transition-colors">
  Ver detalle <ArrowRight className="w-3 h-3" />
  </button>
  </motion.div>
@@ -840,7 +848,7 @@ export default function Home() {
  <h2 className="text-h2 text-[#ededed]">Proyectos Activos</h2>
  <Link
  to="/proyectos"
- className="text-caption text-#d4a373 hover:text-#d4a373-light flex items-center gap-1 transition-colors"
+ className="text-caption text-[#d4a373] hover:text-[#d4a373]-light flex items-center gap-1 transition-colors"
  >
  Ver todos <ArrowRight className="w-3.5 h-3.5" />
  </Link>
@@ -848,7 +856,7 @@ export default function Home() {
  <div className="overflow-x-auto">
  <table className="w-full">
  <thead>
- <tr className="#111111 border-b #1f1f1f">
+	 <tr className="bg-[#111111] border-b-[#1f1f1f]">
  <th className="text-left text-overline text-[#666666] uppercase tracking-widest px-4 py-3 font-semibold">
  Proyecto
  </th>
@@ -873,11 +881,11 @@ export default function Home() {
  initial={{ opacity: 0, y: 8 }}
  animate={{ opacity: 1, y: 0 }}
  transition={{ duration: 0.2, delay: i * 0.04, ease: [0.4, 0, 0, 0.2, 1] as [number, number, number, number] }}
- className="border-b #1f1f1f last:border-0 hover:#171717 transition-colors cursor-pointer group"
+	 className="border-b border-[#1f1f1f] last:border-0 hover:bg-[#171717] transition-colors cursor-pointer group"
  >
  <td className="px-4 py-3">
  <div>
- <p className="text-body-sm font-medium text-[#ededed] group-hover:text-#d4a373 transition-colors">
+ <p className="text-body-sm font-medium text-[#ededed] group-hover:text-[#d4a373] transition-colors">
  {project.name}
  </p>
  <p className="text-caption text-[#666666]">{project.client}</p>
@@ -912,7 +920,7 @@ export default function Home() {
  <div className="dashboard-card">
  <div className="flex items-center justify-between mb-5">
  <h2 className="text-h2 text-[#ededed]">Actividad Reciente</h2>
- <button className="text-caption text-#d4a373 hover:text-#d4a373-light flex items-center gap-1 transition-colors">
+ <button className="text-caption text-[#d4a373] hover:text-[#d4a373]-light flex items-center gap-1 transition-colors">
  Ver todo <ArrowRight className="w-3.5 h-3.5" />
  </button>
  </div>
@@ -927,7 +935,7 @@ export default function Home() {
  >
  {/* Timeline line */}
  {i < activityData.length - 1 && (
- <div className="absolute left-[3px] top-5 bottom-0 w-px #111111" />
+	 <div className="absolute left-[3px] top-5 bottom-0 w-px bg-[#111111]" />
  )}
  {/* Dot */}
  <div className={cn('w-2 h-2 rounded-full mt-2 shrink-0', getActivityDotColor(item.type))} />

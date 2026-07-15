@@ -1,16 +1,16 @@
 import { z } from "zod";
-import { createRouter, publicQuery } from "./middleware";
+import { createRouter, authedQuery } from "./middleware";
 import { getDb } from "./queries/connection";
 import { projects, priceAlerts, activities } from "../db/schema";
 import { eq, desc, count } from "drizzle-orm";
 
 export const projectRouter = createRouter({
-  list: publicQuery.query(async () => {
+  list: authedQuery.query(async () => {
     const db = getDb();
     return db.select().from(projects).orderBy(desc(projects.createdAt));
   }),
 
-  getById: publicQuery
+  getById: authedQuery
     .input(z.object({ id: z.number() }))
     .query(async ({ input }) => {
       const db = getDb();
@@ -18,21 +18,21 @@ export const projectRouter = createRouter({
       return project ?? null;
     }),
 
-  create: publicQuery
+  create: authedQuery
     .input(z.object({
-      name: z.string().min(1),
-      client: z.string().optional(),
-      description: z.string().optional(),
+      name: z.string().min(1).max(255),
+      client: z.string().max(255).optional(),
+      description: z.string().max(255).optional(),
       type: z.enum(["superficie", "subterranea", "industrial", "obra_civil"]).default("superficie"),
       status: z.enum(["borrador", "en_revision", "enviado", "ganado", "perdido", "archivado"]).default("borrador"),
-      region: z.string().optional(),
-      comuna: z.string().optional(),
-      altitud: z.string().optional(),
-      distanciaSantiago: z.string().optional(),
+      region: z.string().max(255).optional(),
+      comuna: z.string().max(255).optional(),
+      altitud: z.string().max(255).optional(),
+      distanciaSantiago: z.string().max(255).optional(),
       turno: z.enum(["7x7", "5x2", "4x3", "14x14"]).default("7x7"),
-      montoTotal: z.string().optional(),
-      fechaLimite: z.string().optional(),
-      fechaInicio: z.string().optional(),
+      montoTotal: z.string().max(255).optional(),
+      fechaLimite: z.string().max(255).optional(),
+      fechaInicio: z.string().max(255).optional(),
     }))
     .mutation(async ({ input }) => {
       const db = getDb();
@@ -44,7 +44,7 @@ export const projectRouter = createRouter({
       return { id: result.id };
     }),
 
-  stats: publicQuery.query(async () => {
+  stats: authedQuery.query(async () => {
     const db = getDb();
     const allProjects = await db.select().from(projects);
     const totalPresupuestos = allProjects.length;
@@ -70,14 +70,14 @@ export const projectRouter = createRouter({
 });
 
 export const alertRouter = createRouter({
-  list: publicQuery.query(async () => {
+  list: authedQuery.query(async () => {
     const db = getDb();
     return db.select().from(priceAlerts).orderBy(desc(priceAlerts.createdAt));
   }),
 });
 
 export const activityRouter = createRouter({
-  list: publicQuery.query(async () => {
+  list: authedQuery.query(async () => {
     const db = getDb();
     return db.select().from(activities).orderBy(desc(activities.createdAt));
   }),

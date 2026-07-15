@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef, useCallback, useEffect } from 'react';
+import { useState, useMemo, useRef, useCallback } from 'react';
 import { Plus, Search, CalendarDays } from 'lucide-react';
 import { cronogramaMockData } from '@/data/cronogramaMock';
 import {
@@ -147,7 +147,7 @@ export default function Cronograma() {
       );
     } else {
       const newItem: CronogramaItem = {
-        id: Math.max(...items.map((i) => i.id)) + 1,
+        id: items.length > 0 ? Math.max(...items.map((i) => i.id)) + 1 : 1,
         projectId: 1,
         tipoDocumento: data.tipoDocumento || 'calidad',
         nombre: data.nombre || 'Nuevo Documento',

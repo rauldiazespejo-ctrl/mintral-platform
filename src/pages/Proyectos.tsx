@@ -11,7 +11,7 @@ import {
   flexRender,
 } from '@tanstack/react-table'
 import {
-  Search, Plus, Upload, X, Pencil, Eye, Copy,
+  Search, Plus, Upload, X, Pencil, Eye, Copy, FileText,
   Mountain, HardHat, Factory, Route, Send, Trophy,
   ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight,
 } from 'lucide-react'

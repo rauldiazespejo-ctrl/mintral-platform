@@ -1,18 +1,15 @@
-import { useState, useCallback, useRef, useEffect } from 'react';
+import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
-import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { useToast } from '@/hooks/use-toast';
 import {
-  Send, User, Bot, ClipboardCopy, CheckCircle, AlertTriangle,
-  FileText, BookOpen, Sparkles, Loader2, Save, ChevronDown, ChevronRight
+  Send, User, Bot, CheckCircle, AlertTriangle,
+  FileText, Sparkles, Loader2, ChevronDown, ChevronRight
 } from 'lucide-react';
 
 interface PliegoSection {
@@ -115,7 +112,6 @@ const cumplimientoConfig: Record<string, { label: string; icon: typeof CheckCirc
 };
 
 export default function IaPliegos() {
-  const { toast } = useToast();
   const [sections, setSections] = useState<PliegoSection[]>(INITIAL_SECTIONS);
   const [prompt, setPrompt] = useState('');
   const [messages, setMessages] = useState<{ role: 'user' | 'assistant'; content: string }[]>([]);

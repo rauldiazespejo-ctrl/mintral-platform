@@ -13,8 +13,11 @@ services:
       - NODE_ENV=production
       - DATABASE_URL=mysql://mintral:${DB_PASSWORD:-mintral_pass}@db:3306/mintral
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - APP_ID=${APP_ID:-}
+      - APP_SECRET=${APP_SECRET:-}
       - LOG_LEVEL=info
       - CORS_ORIGIN=http://localhost:80
+      - PORT=3000
     depends_on:
       db:
         condition: service_healthy
@@ -32,21 +35,22 @@ services:
     container_name: mintral-db
     restart: unless-stopped
     environment:
-      - MYSQL_ROOT_PASSWORD=${DB_ROOT_PASSWORD:-root_pass}
+      - MYSQL_ROOT_PASSWORD=${DB_ROOT_PASSWORD:-changeme_root_2025}
       - MYSQL_DATABASE=mintral
       - MYSQL_USER=mintral
-      - MYSQL_PASSWORD=${DB_PASSWORD:-mintral_pass}
+      - MYSQL_PASSWORD=${DB_PASSWORD:-changeme_mintral_2025}
     volumes:
       - mysql_data:/var/lib/mysql
       - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${DB_ROOT_PASSWORD:-root_pass}"]
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${DB_ROOT_PASSWORD:-changeme_root_2025}"]
       interval: 10s
       timeout: 5s
       retries: 5
       start_period: 30s
-    ports:
-      - "3306:3306"
+    # NOTE: 3306 not exposed externally — access only via internal Docker network
+    # ports:
+    #   - "3306:3306"
     networks:
       - mintral-network
 

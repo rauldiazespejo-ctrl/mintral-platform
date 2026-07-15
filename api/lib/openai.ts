@@ -1,4 +1,5 @@
 import OpenAI from 'openai';
+import { aiLogger } from './logger';
 
 const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY || '',
@@ -27,7 +28,7 @@ export async function chatCompletion(
     });
     return response.choices[0]?.message?.content || '';
   } catch (error) {
-    console.error('OpenAI API error:', error);
+    aiLogger.error('OpenAI API error:', error);
     throw new Error('Failed to get AI response');
   }
 }

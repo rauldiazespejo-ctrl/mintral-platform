@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
@@ -6,13 +6,13 @@ import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Progress } from '@/components/ui/progress';
-import { useToast } from '@/hooks/use-toast';
+import { toast } from 'sonner';
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow
 } from '@/components/ui/table';
 import {
   Upload, FileText, CheckCircle, XCircle, AlertTriangle,
-  Sparkles, Loader2, ClipboardCopy, Download
+  Sparkles, Loader2, Download
 } from 'lucide-react';
 
 // ── Types ──────────────────────────────────────────────────
@@ -111,7 +111,6 @@ const estadoColors: Record<string, { bg: string; text: string; label: string }> 
 // ── Component ──────────────────────────────────────────────
 
 export default function AiParse() {
-  const { toast } = useToast();
   const [inputText, setInputText] = useState('');
   const [fields, setFields] = useState<ParsedField[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -137,10 +136,7 @@ export default function AiParse() {
       const parsed = mockParse(inputText);
       setFields(parsed);
       setIsLoading(false);
-      toast({
-        title: `Análisis completado`,
-        description: `${parsed.length} campos identificados`,
-      });
+      toast.success(`Análisis completado: ${parsed.length} campos identificados`);
     }, 2500);
   };
 
@@ -173,7 +169,7 @@ export default function AiParse() {
     a.href = url;
     a.download = 'parsed-data.json';
     a.click();
-    toast({ title: 'JSON exportado' });
+    toast.success('JSON exportado');
   };
 
   const stats = {

@@ -1,12 +1,12 @@
 import { z } from "zod";
-import { createRouter, publicQuery } from "./middleware";
+import { createRouter, authedQuery } from "./middleware";
 import { getDb } from "./queries/connection";
 import { cronogramaItems, cronogramaActividadLog, cronogramaAlertas } from "../db/schema";
 import { eq, and, desc, sql, isNotNull, isNull, lt, gte } from "drizzle-orm";
 
 export const cronogramaRouter = createRouter({
   // List items by project with optional filters
-  list: publicQuery
+  list: authedQuery
     .input(z.object({
       projectId: z.number().optional(),
       tipoDocumento: z.enum(["calidad", "hse", "medio_ambiente", "revision_presupuesto", "aprobacion_presupuesto", "todos"]).optional(),
@@ -25,7 +25,7 @@ export const cronogramaRouter = createRouter({
     }),
 
   // Get single item by ID
-  getById: publicQuery
+  getById: authedQuery
     .input(z.object({ id: z.number() }))
     .query(async ({ input }) => {
       const db = getDb();
@@ -34,22 +34,22 @@ export const cronogramaRouter = createRouter({
     }),
 
   // Create item
-  create: publicQuery
+  create: authedQuery
     .input(z.object({
       projectId: z.number().optional(),
       tipoDocumento: z.enum(["calidad", "hse", "medio_ambiente", "revision_presupuesto", "aprobacion_presupuesto"]),
-      nombre: z.string().min(1),
-      descripcion: z.string().optional(),
-      responsable: z.string().optional(),
-      responsableEmail: z.string().optional(),
-      fechaInicio: z.string().optional(),
-      fechaLimite: z.string().optional(),
+      nombre: z.string().min(1).max(255),
+      descripcion: z.string().max(255).optional(),
+      responsable: z.string().max(255).optional(),
+      responsableEmail: z.string().email().optional(),
+      fechaInicio: z.string().max(255).optional(),
+      fechaLimite: z.string().max(255).optional(),
       diasAlertar: z.number().default(3),
       dependenciaId: z.number().optional(),
       prioridad: z.enum(["baja", "media", "alta", "critica"]).default("media"),
       estado: z.enum(["pendiente", "en_progreso", "en_revision", "aprobado", "rechazado", "completado", "atrasado"]).default("pendiente"),
       progresoPorcentaje: z.number().default(0),
-      notas: z.string().optional(),
+      notas: z.string().max(255).optional(),
     }))
     .mutation(async ({ input }) => {
       const db = getDb();
@@ -70,21 +70,21 @@ export const cronogramaRouter = createRouter({
     }),
 
   // Update item
-  update: publicQuery
+  update: authedQuery
     .input(z.object({
       id: z.number(),
-      nombre: z.string().optional(),
-      descripcion: z.string().optional(),
-      responsable: z.string().optional(),
-      responsableEmail: z.string().optional(),
+      nombre: z.string().max(255).optional(),
+      descripcion: z.string().max(255).optional(),
+      responsable: z.string().max(255).optional(),
+      responsableEmail: z.string().email().optional(),
       etapa: z.enum(["elaboracion", "revision", "aprobacion", "completado", "atrasado"]).optional(),
-      fechaInicio: z.string().optional(),
-      fechaLimite: z.string().optional(),
+      fechaInicio: z.string().max(255).optional(),
+      fechaLimite: z.string().max(255).optional(),
       diasAlertar: z.number().optional(),
       prioridad: z.enum(["baja", "media", "alta", "critica"]).optional(),
       estado: z.enum(["pendiente", "en_progreso", "en_revision", "aprobado", "rechazado", "completado", "atrasado"]).optional(),
       progresoPorcentaje: z.number().optional(),
-      notas: z.string().optional(),
+      notas: z.string().max(255).optional(),
     }))
     .mutation(async ({ input }) => {
       const db = getDb();
@@ -107,7 +107,7 @@ export const cronogramaRouter = createRouter({
     }),
 
   // Delete item
-  delete: publicQuery
+  delete: authedQuery
     .input(z.object({ id: z.number() }))
     .mutation(async ({ input }) => {
       const db = getDb();
@@ -118,11 +118,11 @@ export const cronogramaRouter = createRouter({
     }),
 
   // Batch create from template
-  batchCreate: publicQuery
+  batchCreate: authedQuery
     .input(z.object({
       projectId: z.number().optional(),
       template: z.enum(["calidad", "hse", "medio_ambiente", "presupuesto", "todas"]),
-      fechaInicioBase: z.string(),
+      fechaInicioBase: z.string().max(255),
     }))
     .mutation(async ({ input }) => {
       const db = getDb();
@@ -213,12 +213,12 @@ export const cronogramaRouter = createRouter({
     }),
 
   // Update progress / advance stage
-  avanzarEtapa: publicQuery
+  avanzarEtapa: authedQuery
     .input(z.object({
       id: z.number(),
       nuevaEtapa: z.enum(["elaboracion", "revision", "aprobacion", "completado"]),
       progresoPorcentaje: z.number().optional(),
-      notas: z.string().optional(),
+      notas: z.string().max(255).optional(),
     }))
     .mutation(async ({ input }) => {
       const db = getDb();
@@ -244,11 +244,11 @@ export const cronogramaRouter = createRouter({
     }),
 
   // Add comment to item
-  comentar: publicQuery
+  comentar: authedQuery
     .input(z.object({
       itemId: z.number(),
-      comentario: z.string().min(1),
-      usuario: z.string().optional(),
+      comentario: z.string().min(1).max(255),
+      usuario: z.string().max(255).optional(),
     }))
     .mutation(async ({ input }) => {
       const db = getDb();
@@ -262,7 +262,7 @@ export const cronogramaRouter = createRouter({
     }),
 
   // Get alerts for project
-  alertas: publicQuery
+  alertas: authedQuery
     .input(z.object({ projectId: z.number().optional() }).optional())
     .query(async ({ input }) => {
       const db = getDb();
@@ -271,7 +271,7 @@ export const cronogramaRouter = createRouter({
     }),
 
   // Mark alert as read
-  marcarAlertaLeida: publicQuery
+  marcarAlertaLeida: authedQuery
     .input(z.object({ id: z.number() }))
     .mutation(async ({ input }) => {
       const db = getDb();
@@ -280,7 +280,7 @@ export const cronogramaRouter = createRouter({
     }),
 
   // Get activity log for item
-  actividadLog: publicQuery
+  actividadLog: authedQuery
     .input(z.object({ itemId: z.number() }))
     .query(async ({ input }) => {
       const db = getDb();
@@ -290,7 +290,7 @@ export const cronogramaRouter = createRouter({
     }),
 
   // Get stats summary
-  stats: publicQuery.query(async () => {
+  stats: authedQuery.query(async () => {
     const db = getDb();
     const items = await db.select().from(cronogramaItems);
     return {

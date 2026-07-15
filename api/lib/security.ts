@@ -48,7 +48,7 @@ export function securityHeaders() {
     c.header('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload')
     c.header(
       'Content-Security-Policy',
-      "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self';"
+      "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://api.kimi.ai https://api.openai.com https://*.kimi.ai;"
     )
     await next()
   }
@@ -111,7 +111,7 @@ export function requestLogger() {
 
     const duration = performance.now() - start
     const status = c.res.status
-    const cid = c.get('correlation-id') || 'none'
+    const cid = c.get('correlationId') || 'none'
     const level = status >= 500 ? 'error' : status >= 400 ? 'warn' : 'info'
 
     pinoLogger[level]({
