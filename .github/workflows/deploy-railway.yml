@@ -7,20 +7,16 @@ on:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 20
-
       - name: Install Railway CLI
         run: npm install -g @railway/cli
-
-      - name: Deploy to Railway
-        run: railway up --service mintral-app --detach
+      - name: Link and Deploy
+        run: |
+          railway link --project mintral-platform --environment production
+          railway up --service mintral-app --detach
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
