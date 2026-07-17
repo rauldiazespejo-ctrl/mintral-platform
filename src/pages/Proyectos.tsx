@@ -11,7 +11,7 @@ import {
   flexRender,
 } from '@tanstack/react-table'
 import {
-  Search, Plus, Upload, X, Pencil, Eye, Copy, FileText,
+  Search, Plus, Upload, X, Pencil, Eye, FileText, Archive, ArchiveRestore,
   Mountain, HardHat, Factory, Route, Send, Trophy,
   ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight,
 } from 'lucide-react'
@@ -81,6 +81,13 @@ function TypeBadge({ type }: { type: ProjectType }) {
 
 export default function Proyectos() {
   const projectsQuery = trpc.projects.list.useQuery()
+  const utils = trpc.useUtils()
+  const createProject = trpc.projects.create.useMutation()
+  const archiveProject = trpc.projects.archive.useMutation()
+  const restoreProject = trpc.projects.restore.useMutation()
+  const [showCreate, setShowCreate] = useState(false)
+  const [newName, setNewName] = useState('')
+  const [newClient, setNewClient] = useState('')
   const data = useMemo<Project[]>(() => (projectsQuery.data ?? []).map((project) => ({
     id: String(project.id),
     code: `PRJ-${String(project.id).padStart(6, '0')}`,
@@ -125,8 +132,8 @@ export default function Proyectos() {
       const diffDays = Math.ceil((date.getTime() - now.getTime()) / (1000 * 60 * 60 * 24))
       return <div className="text-right"><span className="text-[10px] text-[#a1a1a1]">{date.toLocaleDateString('es-CL')}</span>{diffDays <= 7 && diffDays > 0 && <span className="ml-2 inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-semibold bg-[#2d1b00]/60 text-[#f59e0b] uppercase">Pronto</span>}</div>
     }, size: 120 },
-    { id: 'actions', header: '', cell: () => <div className="flex items-center justify-center gap-1"><button className="p-1.5 rounded-md hover:bg-[#171717] text-[#a1a1a1] hover:text-[#ededed] transition-colors"><Pencil className="w-4 h-4" strokeWidth={1.5} /></button><button className="p-1.5 rounded-md hover:bg-[#171717] text-[#a1a1a1] hover:text-[#ededed] transition-colors"><Eye className="w-4 h-4" strokeWidth={1.5} /></button><button className="p-1.5 rounded-md hover:bg-[#171717] text-[#a1a1a1] hover:text-[#ededed] transition-colors"><Copy className="w-4 h-4" strokeWidth={1.5} /></button></div>, size: 100 },
-  ], [])
+    { id: 'actions', header: '', cell: ({ row }) => <div className="flex items-center justify-center gap-1"><button title={row.original.status === 'Archivado' ? 'Restaurar' : 'Archivar'} onClick={async () => { const id = Number(row.original.id); if (row.original.status === 'Archivado') await restoreProject.mutateAsync({ id }); else await archiveProject.mutateAsync({ id }); await utils.projects.list.invalidate(); }} className="p-1.5 rounded-md hover:bg-[#171717] text-[#a1a1a1] hover:text-[#ededed] transition-colors">{row.original.status === 'Archivado' ? <ArchiveRestore className="w-4 h-4" /> : <Archive className="w-4 h-4" />}</button></div>, size: 100 },
+  ], [archiveProject, restoreProject, utils.projects.list])
 
   const table = useReactTable({
     data: filteredData, columns, state: { sorting }, onSortingChange: setSorting,
@@ -146,10 +153,16 @@ export default function Proyectos() {
           <p className="text-xs text-[#a1a1a1] mt-1">Gestiona tus proyectos, licitaciones y oportunidades de negocio</p>
         </div>
         <div className="flex items-center gap-3">
-          <button disabled title="Próximamente" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-medium text-[#666] cursor-not-allowed"><Upload className="w-4 h-4" strokeWidth={1.5} />Importar · Próximamente</button>
-          <button disabled title="Próximamente" className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-xs font-semibold text-[#777] bg-[#333] cursor-not-allowed"><Plus className="w-4 h-4" strokeWidth={2} />Nuevo Proyecto · Próximamente</button>
+          <button disabled title="Importación masiva pendiente de validación" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-medium text-[#666] cursor-not-allowed"><Upload className="w-4 h-4" strokeWidth={1.5} />Importar · Próximamente</button>
+          <button onClick={() => setShowCreate((value) => !value)} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-xs font-semibold text-white bg-[#d4a373] hover:bg-[#c49365] transition-all"><Plus className="w-4 h-4" strokeWidth={2} />Nuevo Proyecto</button>
         </div>
       </motion.div>
+
+      {showCreate && <form onSubmit={async (event) => { event.preventDefault(); await createProject.mutateAsync({ name: newName, client: newClient || undefined }); await utils.projects.list.invalidate(); setNewName(''); setNewClient(''); setShowCreate(false); }} className="grid sm:grid-cols-3 gap-3 border border-[#1f1f1f] rounded-xl p-4">
+        <input required value={newName} onChange={(event) => setNewName(event.target.value)} placeholder="Nombre del proyecto" className="bg-[#0a0a0a] border border-[#1f1f1f] rounded-lg px-3 py-2 text-sm" />
+        <input value={newClient} onChange={(event) => setNewClient(event.target.value)} placeholder="Cliente" className="bg-[#0a0a0a] border border-[#1f1f1f] rounded-lg px-3 py-2 text-sm" />
+        <button disabled={createProject.isPending} className="rounded-lg bg-[#d4a373] text-white text-sm font-semibold">{createProject.isPending ? 'Guardando…' : 'Crear proyecto'}</button>
+      </form>}
 
       <div className="flex flex-wrap items-center gap-3 p-4 bg-[#0a0a0a] border border-[#1f1f1f] rounded-xl">
         <div className="relative flex-grow min-w-[240px] max-w-md">

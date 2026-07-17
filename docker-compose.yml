@@ -11,10 +11,12 @@ services:
       - "3000:3000"
     environment:
       - NODE_ENV=production
-      - DATABASE_URL=mysql://mintral:${DB_PASSWORD:-mintral_pass}@db:3306/mintral
+      - DATABASE_URL=postgres://mintral:${DB_PASSWORD:?DB_PASSWORD is required}@db:5432/mintral
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
       - APP_ID=${APP_ID:-}
-      - APP_SECRET=${APP_SECRET:-}
+      - KIMI_CLIENT_SECRET=${KIMI_CLIENT_SECRET:?KIMI_CLIENT_SECRET is required}
+      - SESSION_SECRET=${SESSION_SECRET:?SESSION_SECRET is required}
+      - OAUTH_REDIRECT_URI=${OAUTH_REDIRECT_URI:-http://localhost/api/oauth/callback}
       - LOG_LEVEL=info
       - CORS_ORIGIN=http://localhost:80
       - PORT=3000
@@ -31,24 +33,22 @@ services:
       - mintral-network
 
   db:
-    image: mysql:8.0
+    image: postgres:16-alpine
     container_name: mintral-db
     restart: unless-stopped
     environment:
-      - MYSQL_ROOT_PASSWORD=${DB_ROOT_PASSWORD:-changeme_root_2025}
-      - MYSQL_DATABASE=mintral
-      - MYSQL_USER=mintral
-      - MYSQL_PASSWORD=${DB_PASSWORD:-changeme_mintral_2025}
+      - POSTGRES_DB=mintral
+      - POSTGRES_USER=mintral
+      - POSTGRES_PASSWORD=${DB_PASSWORD:?DB_PASSWORD is required}
     volumes:
-      - mysql_data:/var/lib/mysql
-      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${DB_ROOT_PASSWORD:-changeme_root_2025}"]
+      test: ["CMD-SHELL", "pg_isready -U mintral -d mintral"]
       interval: 10s
       timeout: 5s
       retries: 5
       start_period: 30s
-    # NOTE: 3306 not exposed externally — access only via internal Docker network
+    # NOTE: 5432 not exposed externally — access only via internal Docker network
     # ports:
     #   - "3306:3306"
     networks:
@@ -68,7 +68,7 @@ services:
       - mintral-network
 
 volumes:
-  mysql_data:
+  postgres_data:
     driver: local
 
 networks:

@@ -20,9 +20,10 @@ jobs:
           node-version: '20'
           cache: 'npm'
       - run: npm ci
-      - run: npm run lint
+      - run: npm run lint -- --max-warnings=0
       - run: npm run check
       - run: npm run test:coverage
+      - run: npm run test:integration
 
   build:
     needs: quality
@@ -36,3 +37,4 @@ jobs:
           cache: 'npm'
       - run: npm ci
       - run: npm run build
+      - run: docker build -t mintral-platform:${{ github.sha }} .

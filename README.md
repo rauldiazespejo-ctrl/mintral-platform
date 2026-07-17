@@ -11,7 +11,7 @@ Sistema integral para la gestion de licitaciones, presupuestos y estimacion de c
 | Frontend | React + TypeScript + Vite | 19 + 5.6 + 7.2 |
 | UI | Tailwind CSS + shadcn/ui (Radix UI) | 3.4.19 |
 | Backend | Hono + tRPC + Drizzle ORM | 4.x + 11.x + 0.30 |
-| Base de Datos | MySQL | 8.0 |
+| Base de Datos | PostgreSQL | 16 |
 | IA | OpenAI GPT-4o-mini | API |
 | Testing | Vitest + @testing-library/react | 1.x |
 | Logging | Pino | 9.x |
@@ -23,7 +23,7 @@ Sistema integral para la gestion de licitaciones, presupuestos y estimacion de c
 ## Requisitos
 
 - **Node.js** >= 20.0.0
-- **MySQL** >= 8.0
+- **PostgreSQL** >= 16
 - **Docker** >= 24.0 (opcional)
 - **OpenAI API Key** (opcional, funciona con datos mock)
 
@@ -106,7 +106,7 @@ curl http://localhost:3000/health
 
 Servicios levantados:
 - **App:** http://localhost:3000
-- **MySQL:** localhost:3306
+- **PostgreSQL:** disponible solo en la red interna de Docker
 - **Nginx:** http://localhost:80
 
 ---
@@ -213,7 +213,7 @@ mintral/
 │   ├── providers/              # tRPC provider
 │   └── main.tsx                # Entry point React
 ├── Dockerfile                   # Build multi-stage
-├── docker-compose.yml           # App + MySQL + Nginx
+├── docker-compose.yml           # App + PostgreSQL + Nginx
 ├── Makefile                     # Comandos de conveniencia
 ├── .github/workflows/ci.yml    # Pipeline CI/CD
 └── README.md                    # Este archivo

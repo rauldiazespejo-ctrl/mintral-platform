@@ -12,9 +12,11 @@
     "check": "tsc -b",
     "format": "prettier --write .",
     "test": "vitest run",
+    "test:integration": "vitest run api/__tests__/migrations.integration.test.ts",
     "test:coverage": "vitest run --coverage",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
+    "db:migrate:test": "npm run test:integration",
     "db:push": "drizzle-kit push"
   },
   "dependencies": {
@@ -86,6 +88,7 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.5.4",
     "@hono/vite-dev-server": "^0.19.0",
     "@types/node": "^24.10.1",
     "@types/react": "^19.2.5",

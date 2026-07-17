@@ -1,8 +1,9 @@
 import { z } from "zod";
-import { createRouter, authedQuery, estimatorProcedure } from "./middleware";
+import { createRouter, authedQuery, estimatorProcedure, organizationAdminProcedure } from "./middleware";
 import { getDb } from "./queries/connection";
 import { projects, priceAlerts, activities } from "../db/schema";
 import { and, desc, eq } from "drizzle-orm";
+import { TRPCError } from "@trpc/server";
 
 const inOrganization = (organizationId: number) => eq(projects.organizationId, organizationId);
 
@@ -47,6 +48,37 @@ export const projectRouter = createRouter({
       }).returning({ id: projects.id });
       return { id: result.id };
     }),
+
+  update: estimatorProcedure
+    .input(z.object({
+      id: z.number().int().positive(), name: z.string().min(1).max(255).optional(), client: z.string().max(255).nullable().optional(),
+      description: z.string().max(5000).nullable().optional(), status: z.enum(["borrador", "en_revision", "enviado", "ganado", "perdido", "archivado"]).optional(),
+      montoTotal: z.string().max(255).nullable().optional(), fechaLimite: z.string().nullable().optional(),
+    }))
+    .mutation(async ({ input, ctx }) => {
+      const { id, fechaLimite, ...values } = input;
+      const [project] = await getDb().update(projects).set({
+        ...values,
+        ...(fechaLimite !== undefined ? { fechaLimite: fechaLimite ? new Date(fechaLimite) : null } : {}),
+      }).where(and(eq(projects.id, id), inOrganization(ctx.organizationId!))).returning();
+      if (!project) throw new TRPCError({ code: "NOT_FOUND", message: "Project not found" });
+      return project;
+    }),
+
+  archive: estimatorProcedure.input(z.object({ id: z.number().int().positive() })).mutation(async ({ input, ctx }) => {
+    const [project] = await getDb().update(projects).set({ status: "archivado" }).where(and(eq(projects.id, input.id), inOrganization(ctx.organizationId!))).returning({ id: projects.id });
+    if (!project) throw new TRPCError({ code: "NOT_FOUND" }); return { success: true };
+  }),
+
+  restore: estimatorProcedure.input(z.object({ id: z.number().int().positive() })).mutation(async ({ input, ctx }) => {
+    const [project] = await getDb().update(projects).set({ status: "borrador" }).where(and(eq(projects.id, input.id), inOrganization(ctx.organizationId!))).returning({ id: projects.id });
+    if (!project) throw new TRPCError({ code: "NOT_FOUND" }); return { success: true };
+  }),
+
+  delete: organizationAdminProcedure.input(z.object({ id: z.number().int().positive() })).mutation(async ({ input, ctx }) => {
+    const [project] = await getDb().delete(projects).where(and(eq(projects.id, input.id), inOrganization(ctx.organizationId!))).returning({ id: projects.id });
+    if (!project) throw new TRPCError({ code: "NOT_FOUND" }); return { success: true };
+  }),
 
   stats: authedQuery.query(async ({ ctx }) => {
     const db = getDb();
