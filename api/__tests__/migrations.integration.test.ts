@@ -49,4 +49,59 @@ describe("PostgreSQL migrations", () => {
     expect(historicalAfterOrganizationDelete.rows[0].count).toBe(0);
     await database.close();
   });
+
+  it("upgrades the legacy production schema without deleting existing data", async () => {
+    const database = new PGlite();
+    await database.exec(`
+      CREATE TABLE projects (
+        id SERIAL PRIMARY KEY,
+        name VARCHAR(255) NOT NULL,
+        client VARCHAR(255),
+        description TEXT,
+        type VARCHAR(50) DEFAULT 'superficie',
+        status VARCHAR(50) DEFAULT 'borrador',
+        region VARCHAR(100),
+        comuna VARCHAR(100),
+        altitud VARCHAR(20),
+        distancia_santiago VARCHAR(50),
+        turno VARCHAR(10) DEFAULT '7x7',
+        monto_total DECIMAL(18,2),
+        fecha_limite TIMESTAMP,
+        fecha_inicio TIMESTAMP,
+        fecha_termino TIMESTAMP,
+        created_by VARCHAR(255),
+        created_at TIMESTAMP DEFAULT NOW(),
+        updated_at TIMESTAMP DEFAULT NOW()
+      );
+      CREATE TABLE users (
+        id SERIAL PRIMARY KEY,
+        union_id VARCHAR(255) NOT NULL UNIQUE,
+        name VARCHAR(255),
+        email VARCHAR(320),
+        avatar TEXT,
+        role VARCHAR(10) DEFAULT 'user',
+        created_at TIMESTAMP DEFAULT NOW(),
+        updated_at TIMESTAMP DEFAULT NOW(),
+        last_sign_in_at TIMESTAMP DEFAULT NOW()
+      );
+      INSERT INTO projects (name, type, status, turno)
+      VALUES ('Proyecto existente', 'industrial', 'ganado', '14x14');
+    `);
+
+    const directory = path.resolve("db/migrations-v2");
+    const files = (await readdir(directory)).filter((file) => file.endsWith(".sql")).sort();
+    for (const file of files) {
+      const sql = await readFile(path.join(directory, file), "utf8");
+      await database.exec(sql.replaceAll("--> statement-breakpoint", ""));
+    }
+
+    const [project] = (await database.query<{ name: string; costo_real: string | null; organization_id: number | null }>(
+      "SELECT name, costo_real, organization_id FROM projects WHERE name = 'Proyecto existente'",
+    )).rows;
+    expect(project).toEqual({ name: "Proyecto existente", costo_real: null, organization_id: null });
+
+    const tables = await database.query<{ table_name: string }>("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'");
+    expect(tables.rows.map((row) => row.table_name)).toEqual(expect.arrayContaining(["organizations", "budget_items", "documents", "historical_prices"]));
+    await database.close();
+  });
 });

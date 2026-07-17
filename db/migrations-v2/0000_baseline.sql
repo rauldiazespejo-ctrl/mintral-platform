@@ -137,7 +137,7 @@ CREATE TABLE "price_alerts" (
 	"created_at" timestamp DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "projects" (
+CREATE TABLE IF NOT EXISTS "projects" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"organization_id" integer,
 	"name" varchar(255) NOT NULL,
@@ -159,7 +159,8 @@ CREATE TABLE "projects" (
 	"updated_at" timestamp DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "users" (
+ALTER TABLE "projects" ADD COLUMN IF NOT EXISTS "organization_id" integer;--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS "users" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"union_id" varchar(255) NOT NULL,
 	"name" varchar(255),
