@@ -21,6 +21,7 @@ const menuItems = [
   { label: 'IA APU', icon: BrainCircuit, path: '/ai/apu' },
   { label: 'IA Memoria', icon: Database, path: '/ai/memory' },
   { label: 'IA Predict', icon: TrendingUp, path: '/ai/predict' },
+  { label: 'Precios historicos', icon: TrendingUp, path: '/precios-historicos' },
   { label: 'Parametros', icon: Settings, path: '/parametros' },
   { label: 'Reportes', icon: FileSearch, path: '/reportes' },
   { label: 'Configuracion', icon: Settings, path: '/configuracion' },

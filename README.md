@@ -15,9 +15,10 @@ Plataforma multiempresa para gestionar proyectos y licitaciones mineras, presupu
 | Documentos | Texto y extracción validada de PDF/DOCX, aislados por organización/proyecto |
 | IA | Análisis de pliegos, sugerencia APU y predicción con respuesta estructurada validada |
 | Reportes | Exportación CSV y PDF paginado desde datos persistidos |
+| Precios históricos | Catálogo por organización con fuente obligatoria, búsqueda e importación CSV |
 | Operación | Migraciones PostgreSQL al arrancar, health checks, logs estructurados y cierre controlado |
 
-Las funciones IA no usan respuestas ficticias: si `OPENAI_API_KEY` no está configurada o el proveedor devuelve una estructura inválida, la operación falla explícitamente. La búsqueda histórica también informa `SERVICE_UNAVAILABLE` hasta conectar una fuente real.
+Las funciones IA no usan respuestas ficticias: si `OPENAI_API_KEY` no está configurada o el proveedor devuelve una estructura inválida, la operación falla explícitamente. La búsqueda histórica consulta exclusivamente registros persistidos con fecha y fuente identificada.
 
 ## Requisitos
 
@@ -125,6 +126,5 @@ La importación es atómica: si una fila no pasa la validación, no se inserta n
 
 - Los documentos almacenan el texto extraído y metadatos; el binario original no se conserva en almacenamiento de objetos.
 - Reportes exporta CSV y PDF; XLSX y programación automática todavía no están implementados.
-- No hay una fuente real conectada para precios históricos.
 
 Consulta [CHANGELOG.md](./CHANGELOG.md) para el historial de versiones.

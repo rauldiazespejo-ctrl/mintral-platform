@@ -19,6 +19,7 @@ const breadcrumbMap: Record<string, string> = {
   '/parametros': 'Parametros',
   '/reportes': 'Reportes',
   '/configuracion': 'Configuracion',
+  '/precios-historicos': 'Precios historicos',
 }
 
 export default function Navbar() {

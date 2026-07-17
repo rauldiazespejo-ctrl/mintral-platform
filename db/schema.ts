@@ -8,6 +8,7 @@ import {
   decimal,
   pgEnum,
   uniqueIndex,
+  index,
 } from "drizzle-orm/pg-core";
 
 // ─── Enums ─────────────────────────────────────────────────
@@ -244,3 +245,20 @@ export const documents = pgTable("documents", {
   pageCount: integer("page_count"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
+
+export const historicalPrices = pgTable("historical_prices", {
+  id: serial("id").primaryKey(),
+  organizationId: integer("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  resourceName: varchar("resource_name", { length: 255 }).notNull(),
+  category: varchar("category", { length: 100 }).notNull(),
+  unit: varchar("unit", { length: 50 }).notNull(),
+  price: decimal("price", { precision: 18, scale: 2 }).notNull(),
+  currency: varchar("currency", { length: 3 }).default("CLP").notNull(),
+  region: varchar("region", { length: 100 }),
+  source: varchar("source", { length: 500 }).notNull(),
+  observedAt: timestamp("observed_at").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [
+  index("historical_prices_org_date_idx").on(table.organizationId, table.observedAt),
+  index("historical_prices_org_resource_idx").on(table.organizationId, table.resourceName),
+]);

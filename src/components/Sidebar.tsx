@@ -37,6 +37,7 @@ const iaNavItem: NavItem = {
 }
 
 const bottomNavItems: NavItem[] = [
+  { label: 'Precios historicos', icon: TrendingUp, path: '/precios-historicos' },
   { label: 'Parametros', icon: SlidersHorizontal, path: '/parametros' },
   { label: 'Reportes', icon: FileBarChart, path: '/reportes' },
 ]

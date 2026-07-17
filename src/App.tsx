@@ -10,6 +10,7 @@ const Presupuesto = lazy(() => import('./pages/Presupuesto'))
 const Parametros = lazy(() => import('./pages/Parametros'))
 const Reportes = lazy(() => import('./pages/Reportes'))
 const Configuracion = lazy(() => import('./pages/Configuracion'))
+const PreciosHistoricos = lazy(() => import('./pages/PreciosHistoricos'))
 const Cronograma = lazy(() => import('./pages/Cronograma'))
 const AiParse = lazy(() => import('./pages/AiParse'))
 const AiApu = lazy(() => import('./pages/AiApu'))
@@ -34,6 +35,7 @@ export default function App() {
         <Route path="/parametros" element={<Parametros />} />
         <Route path="/reportes" element={<Reportes />} />
         <Route path="/configuracion" element={<Configuracion />} />
+        <Route path="/precios-historicos" element={<PreciosHistoricos />} />
       </Route>
       <Route path="/login" element={<Login />} />
       <Route path="*" element={<NotFound />} />
