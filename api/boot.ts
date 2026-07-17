@@ -56,6 +56,16 @@ if (env.isProduction) {
   const { serveStaticFiles } = await import("./lib/vite");
   serveStaticFiles(app);
 
+  // Auto-run DB migrations on first start
+  try {
+    const { migrate } = await import("drizzle-orm/neon-serverless/migrator");
+    const { getDb } = await import("./queries/connection");
+    await migrate(getDb(), { migrationsFolder: "./db/migrations" });
+    console.log("[db] Migrations applied successfully");
+  } catch (e) {
+    console.log("[db] Migration skipped:", e instanceof Error ? e.message : String(e));
+  }
+
   const port = parseInt(process.env.PORT || "3000");
   serve({ fetch: app.fetch, port }, () => {
     console.log(`Server running on http://localhost:${port}/`);
