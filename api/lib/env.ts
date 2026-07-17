@@ -18,7 +18,10 @@ function productionSecret(name: string, minimumLength = 32): string {
 
 export const env = {
   appId: required("APP_ID"),
-  appSecret: productionSecret("KIMI_CLIENT_SECRET"),
+  // OAuth client secrets are issued by the provider and their length is not
+  // controlled by this application. Require the credential, but do not reject
+  // an otherwise valid provider-issued value based on an arbitrary length.
+  appSecret: required("KIMI_CLIENT_SECRET"),
   sessionSecret: productionSecret("SESSION_SECRET"),
   sessionIssuer: process.env.SESSION_ISSUER ?? "mintral-platform",
   sessionAudience: process.env.SESSION_AUDIENCE ?? "mintral-web",

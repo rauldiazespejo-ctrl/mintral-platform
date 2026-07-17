@@ -34,6 +34,13 @@ describe("production environment validation", () => {
     await expect(import("../lib/env")).rejects.toThrow(/KIMI_CLIENT_SECRET/);
   });
 
+  it("accepts a provider-issued OAuth secret regardless of its length", async () => {
+    configureProduction();
+    process.env.KIMI_CLIENT_SECRET = "provider-secret";
+    process.env.SESSION_SECRET = "session-secret-with-at-least-32-characters";
+    await expect(import("../lib/env")).resolves.toBeDefined();
+  });
+
   it("rejects insecure OAuth endpoints in production", async () => {
     configureProduction();
     process.env.KIMI_CLIENT_SECRET = "oauth-client-secret-with-at-least-32-chars";
