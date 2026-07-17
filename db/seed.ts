@@ -70,7 +70,7 @@ async function seed() {
       fechaInicio: new Date("2025-08-15"),
       createdBy: "admin",
     },
-  ]).$returningId();
+  ]).returning({ id: projects.id });
 
   // Insert WBS nodes for project 1
   const [w1] = await db.insert(wbsNodes).values([
@@ -81,7 +81,7 @@ async function seed() {
     { projectId: p1.id, code: "5000", name: "Equipos y Maquinaria", type: "capitulo", order: 5 },
     { projectId: p1.id, code: "6000", name: "Instalaciones Provisorias", type: "capitulo", order: 6 },
     { projectId: p1.id, code: "7000", name: "Servicios Indirectos", type: "capitulo", order: 7 },
-  ]).$returningId();
+  ]).returning({ id: wbsNodes.id });
 
   // Insert sub-items
   await db.insert(wbsNodes).values([

@@ -15,10 +15,6 @@ export async function findUserByUnionId(unionId: string) {
 
 export async function upsertUser(data: InsertUser) {
   const values = { ...data };
-  const updateSet: Partial<InsertUser> = {
-    lastSignInAt: new Date(),
-    ...data,
-  };
 
   if (
     values.role === undefined &&
@@ -26,11 +22,20 @@ export async function upsertUser(data: InsertUser) {
     values.unionId === env.ownerUnionId
   ) {
     values.role = "admin";
-    updateSet.role = "admin";
   }
 
   await getDb()
     .insert(schema.users)
     .values(values)
-    .onDuplicateKeyUpdate({ set: updateSet });
+    .onConflictDoUpdate({
+      target: schema.users.unionId,
+      set: {
+        name: values.name,
+        email: values.email,
+        avatar: values.avatar,
+        role: values.role,
+        lastSignInAt: new Date(),
+        updatedAt: new Date(),
+      },
+    });
 }

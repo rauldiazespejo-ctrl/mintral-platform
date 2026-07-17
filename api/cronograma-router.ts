@@ -53,20 +53,19 @@ export const cronogramaRouter = createRouter({
     }))
     .mutation(async ({ input }) => {
       const db = getDb();
-      const [result] = await db.insert(cronogramaItems).values({
+      const [item] = await db.insert(cronogramaItems).values({
         ...input,
         fechaInicio: input.fechaInicio ? new Date(input.fechaInicio) : undefined,
         fechaLimite: input.fechaLimite ? new Date(input.fechaLimite) : undefined,
-      }).$returningId();
+      }).returning({ id: cronogramaItems.id });
 
-      // Log activity
       await db.insert(cronogramaActividadLog).values({
-        itemId: result.id,
+        itemId: item.id,
         accion: "creo",
         descripcion: `Documento "${input.nombre}" creado`,
       });
 
-      return { id: result.id };
+      return { id: item.id };
     }),
 
   // Update item
@@ -203,7 +202,7 @@ export const cronogramaRouter = createRouter({
           etapa: "elaboracion" as const,
           progresoPorcentaje: 0,
           diasAlertar: 3,
-        }).$returningId();
+        }).returning({ id: cronogramaItems.id });
 
         dependenciaIds[item.nombre] = result.id;
         insertedCount++;

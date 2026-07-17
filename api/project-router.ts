@@ -40,7 +40,7 @@ export const projectRouter = createRouter({
         ...input,
         fechaLimite: input.fechaLimite ? new Date(input.fechaLimite) : undefined,
         fechaInicio: input.fechaInicio ? new Date(input.fechaInicio) : undefined,
-      }).$returningId();
+      }).returning({ id: projects.id });
       return { id: result.id };
     }),
 

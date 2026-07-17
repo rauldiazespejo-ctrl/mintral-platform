@@ -18,7 +18,7 @@ async function seedCronograma() {
 
   // Helper to insert a single item and return its id
   const insertItem = async (data: typeof cronogramaItems.$inferInsert) => {
-    const [result] = await db.insert(cronogramaItems).values(data).$returningId();
+    const [result] = await db.insert(cronogramaItems).values(data).returning({ id: cronogramaItems.id });
     return result.id;
   };
 
