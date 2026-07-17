@@ -49,6 +49,26 @@ app.use("/api/trpc/*", async (c) => {
 
 app.all("/api/*", (c) => c.json({ error: "Not Found" }, 404));
 
+// Seed endpoint (production only)
+if (env.isProduction) {
+  app.get("/api/seed", async (c) => {
+    try {
+      const { getDb } = await import("./queries/connection");
+      const db = getDb();
+      const { projects } = await import("../db/schema");
+      const existing = await db.select().from(projects).limit(1);
+      if (existing.length > 0) {
+        return c.json({ success: true, message: "Already seeded" });
+      }
+      const { seed } = await import("../db/seed");
+      await seed();
+      return c.json({ success: true, message: "Seed completed" });
+    } catch (e) {
+      return c.json({ success: false, error: e instanceof Error ? e.message : String(e) }, 500);
+    }
+  });
+}
+
 export default app;
 
 if (env.isProduction) {
