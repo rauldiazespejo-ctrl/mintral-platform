@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest'
+import { describe, it, expect, vi, beforeAll } from 'vitest'
 
 // Mock the DB connection so the health router can be imported without @db/schema
 vi.mock('../queries/connection', () => ({
