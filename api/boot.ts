@@ -53,13 +53,25 @@ if (env.isProduction) {
     try {
       const { getDb } = await import("./queries/connection");
       const db = getDb();
-      const { projects } = await import("../db/schema");
-      const existing = await db.select().from(projects).limit(1);
-      if (existing.length > 0) {
-        return c.json({ success: true, message: "Already seeded" });
+      const { sql } = await import("drizzle-orm");
+      // Check if already seeded
+      const check = await db.execute(sql`SELECT COUNT(*) as c FROM information_schema.tables WHERE table_name = 'projects'`);
+      const hasTable = check.rows?.[0]?.c > 0 || check?.[0]?.c > 0;
+      if (!hasTable) {
+        return c.json({ success: false, error: "Tables not created yet" }, 503);
       }
-      const { seed } = await import("../db/seed");
-      await seed();
+      const existing = await db.execute(sql`SELECT COUNT(*) as c FROM projects`);
+      const count = existing.rows?.[0]?.c || existing?.[0]?.c || 0;
+      if (count > 0) {
+        return c.json({ success: true, message: "Already seeded", projects: count });
+      }
+      // Insert seed data directly
+      await db.execute(sql`INSERT INTO projects (name, client, type, status, region, turno, created_by, created_at) VALUES
+        ('Proyecto Rajo Norte — Fase II', 'Codelco El Teniente', 'superficie', 'enviado', 'Región del Libertador Bernardo O''Higgins', '7x7', 'admin', NOW()),
+        ('Expansión Andina 244', 'Codelco División Andina', 'subterranea', 'ganado', 'Región Metropolitana', '7x7', 'admin', NOW()),
+        ('Construcción de Puerto Mineral', 'Antofagasta Minerals', 'industrial', 'en_revision', 'Región de Antofagasta', '14x14', 'admin', NOW()),
+        ('Planta Desalinizadora', 'BHP Escondida', 'industrial', 'borrador', 'Región de Antofagasta', '5x2', 'admin', NOW())
+      `);
       return c.json({ success: true, message: "Seed completed" });
     } catch (e) {
       return c.json({ success: false, error: e instanceof Error ? e.message : String(e) }, 500);
