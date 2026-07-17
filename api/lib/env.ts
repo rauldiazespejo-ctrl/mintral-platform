@@ -17,7 +17,7 @@ function productionSecret(name: string, minimumLength = 32): string {
 }
 
 export const env = {
-  appId: process.env.APP_ID ?? "",
+  appId: required("APP_ID"),
   appSecret: productionSecret("KIMI_CLIENT_SECRET"),
   sessionSecret: productionSecret("SESSION_SECRET"),
   sessionIssuer: process.env.SESSION_ISSUER ?? "mintral-platform",
@@ -25,7 +25,15 @@ export const env = {
   oauthRedirectUri: process.env.OAUTH_REDIRECT_URI ?? "http://localhost:3000/api/oauth/callback",
   isProduction: process.env.NODE_ENV === "production",
   databaseUrl: required("DATABASE_URL"),
-  kimiAuthUrl: process.env.KIMI_AUTH_URL ?? "",
-  kimiOpenUrl: process.env.KIMI_OPEN_URL ?? "",
+  kimiAuthUrl: required("KIMI_AUTH_URL"),
+  kimiOpenUrl: required("KIMI_OPEN_URL"),
   ownerUnionId: process.env.OWNER_UNION_ID ?? "",
 };
+
+if (env.isProduction) {
+  for (const [name, value] of [["KIMI_AUTH_URL", env.kimiAuthUrl], ["KIMI_OPEN_URL", env.kimiOpenUrl], ["OAUTH_REDIRECT_URI", env.oauthRedirectUri]] as const) {
+    const url = new URL(value);
+    if (url.protocol !== "https:") throw new Error(`${name} must use HTTPS in production`);
+  }
+  if ((process.env.CORS_ORIGIN ?? "").split(",").includes("*")) throw new Error("CORS_ORIGIN cannot contain * in production");
+}

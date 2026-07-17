@@ -11,7 +11,7 @@ export const generalRateLimit = rateLimiter({
   windowMs: 60 * 1000,
   limit: 100,
   standardHeaders: true,
-  keyGenerator: (c) => c.req.header('x-forwarded-for') || 'anonymous',
+  keyGenerator: (c) => c.req.header('cf-connecting-ip') || c.req.header('x-real-ip') || 'anonymous',
   handler: (c) => {
     auditLogger.warn({ path: c.req.path, msg: 'Rate limit exceeded' })
     return c.json(
@@ -25,7 +25,7 @@ export const aiRateLimit = rateLimiter({
   windowMs: 60 * 1000,
   limit: 10,
   standardHeaders: true,
-  keyGenerator: (c) => c.req.header('x-forwarded-for') || 'anonymous',
+  keyGenerator: (c) => c.req.header('cf-connecting-ip') || c.req.header('x-real-ip') || 'anonymous',
   handler: (c) => {
     auditLogger.warn({ path: c.req.path, msg: 'AI rate limit exceeded' })
     return c.json(
@@ -49,7 +49,7 @@ export function securityHeaders(): MiddlewareHandler {
     c.header('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload')
     c.header(
       'Content-Security-Policy',
-      "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://api.kimi.ai https://api.openai.com https://*.kimi.ai;"
+      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://api.kimi.ai https://api.openai.com https://*.kimi.ai; frame-ancestors 'none'; base-uri 'self'; form-action 'self';"
     )
     await next()
   }
@@ -67,7 +67,7 @@ export function corsMiddleware(): MiddlewareHandler {
   return async (c: Context, next: Next) => {
     const origin = c.req.header('origin') || ''
 
-    if (allowedOrigins.includes(origin) || allowedOrigins.includes('*')) {
+    if (allowedOrigins.includes(origin)) {
       c.header('Access-Control-Allow-Origin', origin)
     }
 

@@ -13,12 +13,14 @@ services:
       - NODE_ENV=production
       - DATABASE_URL=postgres://mintral:${DB_PASSWORD:?DB_PASSWORD is required}@db:5432/mintral
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
-      - APP_ID=${APP_ID:-}
+      - APP_ID=${APP_ID:?APP_ID is required}
       - KIMI_CLIENT_SECRET=${KIMI_CLIENT_SECRET:?KIMI_CLIENT_SECRET is required}
+      - KIMI_AUTH_URL=${KIMI_AUTH_URL:?KIMI_AUTH_URL is required}
+      - KIMI_OPEN_URL=${KIMI_OPEN_URL:?KIMI_OPEN_URL is required}
       - SESSION_SECRET=${SESSION_SECRET:?SESSION_SECRET is required}
-      - OAUTH_REDIRECT_URI=${OAUTH_REDIRECT_URI:-http://localhost/api/oauth/callback}
+      - OAUTH_REDIRECT_URI=${OAUTH_REDIRECT_URI:?OAUTH_REDIRECT_URI is required}
       - LOG_LEVEL=info
-      - CORS_ORIGIN=http://localhost:80
+      - CORS_ORIGIN=${CORS_ORIGIN:?CORS_ORIGIN is required}
       - PORT=3000
     depends_on:
       db:
