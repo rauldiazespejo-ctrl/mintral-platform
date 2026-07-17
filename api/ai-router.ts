@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { createRouter, authedQuery } from "./middleware";
 import { chatCompletion, hasOpenAIKey } from "./lib/openai";
-import { aiLogger, errorLogger } from "./lib/logger";
+import { aiLogger } from "./lib/logger";
 
 function tryParseJSON<T>(text: string): T | null {
   try {

@@ -9,7 +9,6 @@ import { createOAuthCallbackHandler } from "./kimi/auth";
 import { Paths } from "@contracts/constants";
 import health from "./routes/health";
 import { securityHeaders, corsMiddleware, correlationId, requestLogger, validateContentType, generalRateLimit, aiRateLimit, globalErrorHandler } from "./lib/security";
-import { logger } from "./lib/logger";
 
 const app = new Hono<{ Bindings: HttpBindings }>();
 

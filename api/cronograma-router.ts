@@ -2,7 +2,7 @@ import { z } from "zod";
 import { createRouter, authedQuery } from "./middleware";
 import { getDb } from "./queries/connection";
 import { cronogramaItems, cronogramaActividadLog, cronogramaAlertas } from "../db/schema";
-import { eq, and, desc, sql, isNotNull, isNull, lt, gte } from "drizzle-orm";
+import { eq, and, desc } from "drizzle-orm";
 
 export const cronogramaRouter = createRouter({
   // List items by project with optional filters
@@ -264,7 +264,7 @@ export const cronogramaRouter = createRouter({
   // Get alerts for project
   alertas: authedQuery
     .input(z.object({ projectId: z.number().optional() }).optional())
-    .query(async ({ input }) => {
+    .query(async () => {
       const db = getDb();
       return db.select().from(cronogramaAlertas)
         .orderBy(desc(cronogramaAlertas.createdAt));
