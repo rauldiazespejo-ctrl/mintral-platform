@@ -1,6 +1,7 @@
 import { Link, useLocation } from 'react-router'
-import { Bell, Home, Search } from 'lucide-react'
+import { Home } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { useAuth } from '@/hooks/useAuth'
 
 const breadcrumbMap: Record<string, string> = {
   '/': 'Inicio',
@@ -22,6 +23,8 @@ const breadcrumbMap: Record<string, string> = {
 
 export default function Navbar() {
   const location = useLocation()
+  const { user } = useAuth()
+  const initials = (user?.name ?? user?.email ?? 'U').split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase()
 
   const getBreadcrumbs = () => {
     const path = location.pathname
@@ -47,7 +50,7 @@ export default function Navbar() {
 
   return (
     <header
-      className="sticky top-0 z-40 flex items-center justify-between px-4 shrink-0"
+      className="sticky top-0 z-40 hidden md:flex items-center justify-between px-4 shrink-0"
       style={{
         height: '48px',
         background: '#0a0a0a',
@@ -86,33 +89,9 @@ export default function Navbar() {
       </nav>
 
       <div className="flex items-center gap-1.5 shrink-0">
-        <button
-          className="flex items-center justify-center rounded-lg transition-colors text-[#666666] hover:text-[#a1a1a1] hover:bg-[#111111]"
-          style={{ width: '32px', height: '32px' }}
-        >
-          <Search className="w-[16px] h-[16px]" strokeWidth={1.5} />
-        </button>
-
-        <button
-          className="relative flex items-center justify-center rounded-lg transition-colors text-[#666666] hover:text-[#a1a1a1] hover:bg-[#111111]"
-          style={{ width: '32px', height: '32px' }}
-        >
-          <Bell className="w-[16px] h-[16px]" strokeWidth={1.5} />
-          <span
-            className="absolute rounded-full"
-            style={{
-              width: '6px',
-              height: '6px',
-              background: '#ef4444',
-              top: '6px',
-              right: '6px',
-            }}
-          />
-        </button>
-
-        <div className="w-px h-4 bg-[#1f1f1f] mx-1" />
-
-        <button
+        <Link
+          to="/configuracion"
+          title="Configuración de la cuenta"
           className="flex items-center justify-center rounded-full transition-all hover:opacity-80"
           style={{
             width: '28px',
@@ -122,9 +101,9 @@ export default function Navbar() {
           }}
         >
           <span className="text-[11px] font-medium" style={{ color: '#d4a373' }}>
-            JS
+            {initials}
           </span>
-        </button>
+        </Link>
       </div>
     </header>
   )

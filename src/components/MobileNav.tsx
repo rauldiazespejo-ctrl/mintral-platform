@@ -51,32 +51,16 @@ export default function MobileNav() {
             const active = isActive(item.path)
             const isMenu = item.path === '__menu__'
             const menuActive = menuOpen
-
-            return (
-              <button
-                key={item.label}
-                onClick={() => {
-                  if (isMenu) {
-                    setMenuOpen(!menuOpen)
-                  } else {
-                    setMenuOpen(false)
-                  }
-                }}
-                className={cn(
-                  'flex flex-col items-center justify-center gap-0.5 w-16 h-full transition-colors duration-150',
-                  isMenu
-                    ? menuActive ? 'text-[#d4a373]' : 'text-[#666666]'
-                    : active ? 'text-[#d4a373]' : 'text-[#666666]'
-                )}
-              >
-                {isMenu && menuActive ? (
-                  <X className="w-5 h-5" strokeWidth={2} />
-                ) : (
-                  <item.icon className="w-5 h-5" strokeWidth={active || (isMenu && menuActive) ? 2.5 : 1.5} />
-                )}
-                <span className="text-[10px] font-medium">{isMenu && menuOpen ? 'Cerrar' : item.label}</span>
-              </button>
+            const className = cn(
+              'flex flex-col items-center justify-center gap-0.5 w-16 h-full transition-colors duration-150',
+              isMenu ? menuActive ? 'text-[#d4a373]' : 'text-[#666666]' : active ? 'text-[#d4a373]' : 'text-[#666666]'
             )
+            const content = <><item.icon className="w-5 h-5" strokeWidth={active ? 2.5 : 1.5} /><span className="text-[10px] font-medium">{item.label}</span></>
+            if (!isMenu) return <Link key={item.label} to={item.path} onClick={() => setMenuOpen(false)} className={className}>{content}</Link>
+            return <button key={item.label} type="button" onClick={() => setMenuOpen(!menuOpen)} className={className}>
+              {menuOpen ? <X className="w-5 h-5" strokeWidth={2} /> : <Menu className="w-5 h-5" strokeWidth={1.5} />}
+              <span className="text-[10px] font-medium">{menuOpen ? 'Cerrar' : item.label}</span>
+            </button>
           })}
         </div>
       </nav>

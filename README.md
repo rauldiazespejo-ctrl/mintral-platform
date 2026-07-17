@@ -70,6 +70,8 @@ npm audit --omit=dev
 
 `test:integration` crea PostgreSQL embebido desde cero, aplica todas las migraciones y comprueba el borrado en cascada de un proyecto con WBS, presupuesto, APU, cronograma, documentos, alertas y actividades.
 
+La CI exige como mínimo 70% de statements, 50% de branches, 50% de funciones y 75% de líneas cubiertas.
+
 ## Base de datos
 
 ```bash

@@ -75,22 +75,22 @@ describe('helpers', () => {
 
   describe('isWeekend', () => {
     it('should return true for Saturday', () => {
-      const saturday = new Date('2025-06-08') // Saturday (day 6)
+      const saturday = new Date(2025, 5, 7)
       expect(isWeekend(saturday)).toBe(true)
     })
 
     it('should return true for Sunday', () => {
-      const sunday = new Date('2025-06-08') // Sunday
+      const sunday = new Date(2025, 5, 8)
       expect(isWeekend(sunday)).toBe(true)
     })
 
     it('should return false for Monday', () => {
-      const monday = new Date('2025-06-10') // Monday (day 2... wait, day 1)
+      const monday = new Date(2025, 5, 9)
       expect(isWeekend(monday)).toBe(false)
     })
 
     it('should return false for Wednesday', () => {
-      const wednesday = new Date('2025-06-11') // Wednesday
+      const wednesday = new Date(2025, 5, 11)
       expect(isWeekend(wednesday)).toBe(false)
     })
   })

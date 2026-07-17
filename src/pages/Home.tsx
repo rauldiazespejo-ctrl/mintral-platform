@@ -356,7 +356,7 @@ export default function Home() {
       action: a.action || a.description || 'Actividad',
       target: a.description || '',
       time: formatRelativeTime(a.createdAt),
-      type: 'updated',
+      type: a.action,
     }))
   }, [activities])
 

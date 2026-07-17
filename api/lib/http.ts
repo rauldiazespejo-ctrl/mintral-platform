@@ -1,7 +1,8 @@
-interface RequestConfig extends RequestInit {
+interface RequestConfig extends Omit<RequestInit, "body"> {
   baseUrl?: string;
   params?: Record<string, string | number>;
   timeout?: number;
+  body?: unknown;
 }
 
 export class HttpClient {
@@ -19,6 +20,7 @@ export class HttpClient {
   async request<T>(endpoint: string, config: RequestConfig = {}): Promise<T> {
     const {
       method = "GET",
+      baseUrl = this.baseUrl,
       params,
       body,
       headers,
@@ -26,7 +28,7 @@ export class HttpClient {
       ...rest
     } = config;
 
-    const url = new URL(`${this.baseUrl}${endpoint}`);
+    const url = new URL(`${baseUrl}${endpoint}`);
     if (params) {
       Object.entries(params).forEach(([key, value]) =>
         url.searchParams.append(key, value.toString()),
@@ -45,8 +47,6 @@ export class HttpClient {
         signal: controller.signal,
       });
 
-      clearTimeout(timeoutId);
-
       if (!response.ok) {
         const errorData = (await response
           .json()
@@ -60,6 +60,8 @@ export class HttpClient {
         throw new Error("Request timeout");
       }
       throw error;
+    } finally {
+      clearTimeout(timeoutId);
     }
   }
 
@@ -71,7 +73,7 @@ export class HttpClient {
     return this.request<T>(url, { ...config, method: "GET", params });
   }
 
-  post<T>(url: string, body?: RequestInit["body"], config?: RequestConfig) {
+  post<T>(url: string, body?: unknown, config?: RequestConfig) {
     return this.request<T>(url, { ...config, method: "POST", body });
   }
 }

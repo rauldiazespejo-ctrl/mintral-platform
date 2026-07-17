@@ -58,6 +58,9 @@ async function verifyAccessToken(
   if (!userId) {
     throw new Error("user_id missing from access token");
   }
+  if (!clientId || clientId !== env.appId) {
+    throw new Error("OAuth access token was issued for a different client");
+  }
   return { userId, clientId };
 }
 
@@ -108,7 +111,7 @@ export function createOAuthCallbackHandler() {
 
     if (error) {
       if (error === "access_denied") {
-        return c.redirect("/", 302);
+        return c.redirect("/login?error=access_denied", 302);
       }
       return c.json(
         { error, error_description: errorDescription },

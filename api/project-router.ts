@@ -42,14 +42,17 @@ export const projectRouter = createRouter({
     .input(projectInput)
     .mutation(async ({ input, ctx }) => {
       const db = getDb();
-      const [result] = await db.insert(projects).values({
-        ...input,
-        organizationId: ctx.organizationId,
-        createdBy: ctx.user!.unionId,
-        fechaLimite: input.fechaLimite ? new Date(input.fechaLimite) : undefined,
-        fechaInicio: input.fechaInicio ? new Date(input.fechaInicio) : undefined,
-      }).returning({ id: projects.id });
-      return { id: result.id };
+      return db.transaction(async (tx) => {
+        const [result] = await tx.insert(projects).values({
+          ...input,
+          organizationId: ctx.organizationId,
+          createdBy: ctx.user!.unionId,
+          fechaLimite: input.fechaLimite ? new Date(input.fechaLimite) : undefined,
+          fechaInicio: input.fechaInicio ? new Date(input.fechaInicio) : undefined,
+        }).returning({ id: projects.id });
+        await tx.insert(activities).values({ projectId: result.id, userName: ctx.user!.name, action: "created", description: `Proyecto "${input.name}" creado` });
+        return { id: result.id };
+      });
     }),
 
   import: estimatorProcedure.input(z.object({ rows: z.array(projectInput).min(1).max(500) })).mutation(async ({ input, ctx }) => {
@@ -61,6 +64,12 @@ export const projectRouter = createRouter({
         fechaLimite: row.fechaLimite ? new Date(row.fechaLimite) : undefined,
         fechaInicio: row.fechaInicio ? new Date(row.fechaInicio) : undefined,
       }))).returning({ id: projects.id });
+      await tx.insert(activities).values(inserted.map((project, index) => ({
+        projectId: project.id,
+        userName: ctx.user!.name,
+        action: "created",
+        description: `Proyecto "${input.rows[index].name}" importado`,
+      })));
       return { count: inserted.length, ids: inserted.map((row) => row.id) };
     });
   }),
@@ -73,22 +82,33 @@ export const projectRouter = createRouter({
     }))
     .mutation(async ({ input, ctx }) => {
       const { id, fechaLimite, ...values } = input;
-      const [project] = await getDb().update(projects).set({
-        ...values,
-        ...(fechaLimite !== undefined ? { fechaLimite: fechaLimite ? new Date(fechaLimite) : null } : {}),
-      }).where(and(eq(projects.id, id), inOrganization(ctx.organizationId!))).returning();
-      if (!project) throw new TRPCError({ code: "NOT_FOUND", message: "Project not found" });
-      return project;
+      return getDb().transaction(async (tx) => {
+        const [project] = await tx.update(projects).set({
+          ...values,
+          ...(fechaLimite !== undefined ? { fechaLimite: fechaLimite ? new Date(fechaLimite) : null } : {}),
+        }).where(and(eq(projects.id, id), inOrganization(ctx.organizationId!))).returning();
+        if (!project) throw new TRPCError({ code: "NOT_FOUND", message: "Project not found" });
+        await tx.insert(activities).values({ projectId: id, userName: ctx.user!.name, action: "updated", description: `Proyecto "${project.name}" actualizado` });
+        return project;
+      });
     }),
 
   archive: estimatorProcedure.input(z.object({ id: z.number().int().positive() })).mutation(async ({ input, ctx }) => {
-    const [project] = await getDb().update(projects).set({ status: "archivado" }).where(and(eq(projects.id, input.id), inOrganization(ctx.organizationId!))).returning({ id: projects.id });
-    if (!project) throw new TRPCError({ code: "NOT_FOUND" }); return { success: true };
+    return getDb().transaction(async (tx) => {
+      const [project] = await tx.update(projects).set({ status: "archivado" }).where(and(eq(projects.id, input.id), inOrganization(ctx.organizationId!))).returning({ id: projects.id, name: projects.name });
+      if (!project) throw new TRPCError({ code: "NOT_FOUND" });
+      await tx.insert(activities).values({ projectId: project.id, userName: ctx.user!.name, action: "archived", description: `Proyecto "${project.name}" archivado` });
+      return { success: true };
+    });
   }),
 
   restore: estimatorProcedure.input(z.object({ id: z.number().int().positive() })).mutation(async ({ input, ctx }) => {
-    const [project] = await getDb().update(projects).set({ status: "borrador" }).where(and(eq(projects.id, input.id), inOrganization(ctx.organizationId!))).returning({ id: projects.id });
-    if (!project) throw new TRPCError({ code: "NOT_FOUND" }); return { success: true };
+    return getDb().transaction(async (tx) => {
+      const [project] = await tx.update(projects).set({ status: "borrador" }).where(and(eq(projects.id, input.id), inOrganization(ctx.organizationId!))).returning({ id: projects.id, name: projects.name });
+      if (!project) throw new TRPCError({ code: "NOT_FOUND" });
+      await tx.insert(activities).values({ projectId: project.id, userName: ctx.user!.name, action: "restored", description: `Proyecto "${project.name}" restaurado` });
+      return { success: true };
+    });
   }),
 
   delete: organizationAdminProcedure.input(z.object({ id: z.number().int().positive() })).mutation(async ({ input, ctx }) => {

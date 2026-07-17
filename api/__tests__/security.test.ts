@@ -53,4 +53,17 @@ describe("HTTP security middleware", () => {
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({ value: 1 });
   });
+
+  it("does not disclose internal errors in production", async () => {
+    const previous = process.env.NODE_ENV;
+    process.env.NODE_ENV = "production";
+    const response = await createTestApp().request("/error");
+    if (previous === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previous;
+    expect(response.status).toBe(500);
+    const body = await response.json() as { error: string; correlationId: string; stack?: string };
+    expect(body.error).toBe("Error interno del servidor");
+    expect(body.correlationId).toBeTruthy();
+    expect(body.stack).toBeUndefined();
+  });
 });
