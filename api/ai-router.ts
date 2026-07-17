@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { createRouter, authedQuery } from "./middleware";
-import { chatCompletion, hasOpenAIKey } from "./lib/openai";
+import { chatCompletion, hasAIKey } from "./lib/ai";
 import { aiLogger } from "./lib/logger";
 
 function tryParseJSON<T>(text: string): T | null {
@@ -177,7 +177,7 @@ export const aiRouter = createRouter({
     .input(z.object({ content: z.string().min(10), projectName: z.string().max(255).optional() }))
     .mutation(async ({ input }) => {
       const startTime = Date.now();
-      if (hasOpenAIKey()) {
+      if (hasAIKey()) {
         try {
           const system = PARSE_PROMPT;
           const user = `Proyecto: ${input.projectName || "Sin nombre"}\n\nDocumento: ${input.content.substring(0, 12000)}`;
@@ -200,7 +200,7 @@ export const aiRouter = createRouter({
     .input(z.object({ description: z.string().min(5), altitud: z.string().max(255).optional(), clima: z.string().max(255).optional(), turno: z.string().max(255).optional() }))
     .mutation(async ({ input }) => {
       const startTime = Date.now();
-      if (hasOpenAIKey()) {
+      if (hasAIKey()) {
         try {
           const system = APU_PROMPT;
           const contextParts = [];
@@ -244,7 +244,7 @@ export const aiRouter = createRouter({
     .input(z.object({ projectType: z.enum(["superficie", "subterranea", "industrial", "obra_civil"]), altitud: z.number().optional(), distanciaSantiago: z.number().optional(), volumen: z.number().optional(), numTrabajadores: z.number().optional() }))
     .mutation(async ({ input }) => {
       const startTime = Date.now();
-      if (hasOpenAIKey()) {
+      if (hasAIKey()) {
         try {
           const system = `Eres un experto en estimacion de costos para la industria minera chilena. Analiza los parametros y genera un JSON con: {scenarios:[{name,totalCost,costPerUnit,probability,duration,color,bgColor,borderColor}],histogram:[{bin,count}],monthly:[{month,cost}],risks:[{level,title,description,mitigation}],keyFactors:[{name,impact,direction}]}`;
           const user = `Tipo: ${input.projectType}, Altitud: ${input.altitud}m, Distancia a Santiago: ${input.distanciaSantiago}km, Volumen: ${input.volumen}m3, Trabajadores: ${input.numTrabajadores}`;
