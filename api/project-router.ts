@@ -2,19 +2,21 @@ import { z } from "zod";
 import { createRouter, authedQuery } from "./middleware";
 import { getDb } from "./queries/connection";
 import { projects, priceAlerts, activities } from "../db/schema";
-import { eq, desc } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
+
+const ownedBy = (unionId: string) => eq(projects.createdBy, unionId);
 
 export const projectRouter = createRouter({
-  list: authedQuery.query(async () => {
+  list: authedQuery.query(async ({ ctx }) => {
     const db = getDb();
-    return db.select().from(projects).orderBy(desc(projects.createdAt));
+    return db.select().from(projects).where(ownedBy(ctx.user.unionId)).orderBy(desc(projects.createdAt));
   }),
 
   getById: authedQuery
     .input(z.object({ id: z.number() }))
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
       const db = getDb();
-      const [project] = await db.select().from(projects).where(eq(projects.id, input.id));
+      const [project] = await db.select().from(projects).where(and(eq(projects.id, input.id), ownedBy(ctx.user.unionId)));
       return project ?? null;
     }),
 
@@ -34,19 +36,20 @@ export const projectRouter = createRouter({
       fechaLimite: z.string().max(255).optional(),
       fechaInicio: z.string().max(255).optional(),
     }))
-    .mutation(async ({ input }) => {
+    .mutation(async ({ input, ctx }) => {
       const db = getDb();
       const [result] = await db.insert(projects).values({
         ...input,
+        createdBy: ctx.user.unionId,
         fechaLimite: input.fechaLimite ? new Date(input.fechaLimite) : undefined,
         fechaInicio: input.fechaInicio ? new Date(input.fechaInicio) : undefined,
       }).returning({ id: projects.id });
       return { id: result.id };
     }),
 
-  stats: authedQuery.query(async () => {
+  stats: authedQuery.query(async ({ ctx }) => {
     const db = getDb();
-    const allProjects = await db.select().from(projects);
+    const allProjects = await db.select().from(projects).where(ownedBy(ctx.user.unionId));
     const totalPresupuestos = allProjects.length;
     const totalMonto = allProjects.reduce((sum, p) => {
       const monto = parseFloat(p.montoTotal?.replace(/\./g, "") || "0");
@@ -54,7 +57,8 @@ export const projectRouter = createRouter({
     }, 0);
     const enviados = allProjects.filter(p => p.status === "enviado").length;
     const ganados = allProjects.filter(p => p.status === "ganado").length;
-    const tasaGanancia = enviados > 0 ? Math.round((ganados / enviados) * 100 * 10) / 10 : 0;
+    const adjudicados = ganados + allProjects.filter(p => p.status === "perdido").length;
+    const tasaGanancia = adjudicados > 0 ? Math.round((ganados / adjudicados) * 1000) / 10 : 0;
 
     return {
       totalPresupuestos,
@@ -70,15 +74,19 @@ export const projectRouter = createRouter({
 });
 
 export const alertRouter = createRouter({
-  list: authedQuery.query(async () => {
+  list: authedQuery.query(async ({ ctx }) => {
     const db = getDb();
-    return db.select().from(priceAlerts).orderBy(desc(priceAlerts.createdAt));
+    return db.select({ alert: priceAlerts }).from(priceAlerts)
+      .innerJoin(projects, and(eq(priceAlerts.projectId, projects.id), ownedBy(ctx.user.unionId)))
+      .orderBy(desc(priceAlerts.createdAt)).then(rows => rows.map(({ alert }) => alert));
   }),
 });
 
 export const activityRouter = createRouter({
-  list: authedQuery.query(async () => {
+  list: authedQuery.query(async ({ ctx }) => {
     const db = getDb();
-    return db.select().from(activities).orderBy(desc(activities.createdAt));
+    return db.select({ activity: activities }).from(activities)
+      .innerJoin(projects, and(eq(activities.projectId, projects.id), ownedBy(ctx.user.unionId)))
+      .orderBy(desc(activities.createdAt)).then(rows => rows.map(({ activity }) => activity));
   }),
 });

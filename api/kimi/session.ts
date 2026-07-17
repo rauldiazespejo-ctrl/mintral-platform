@@ -7,11 +7,14 @@ const JWT_ALG = "HS256";
 export async function signSessionToken(
   payload: SessionPayload,
 ): Promise<string> {
-  const secret = new TextEncoder().encode(env.appSecret);
+  if (env.sessionSecret.length < 32) throw new Error("SESSION_SECRET must contain at least 32 characters");
+  const secret = new TextEncoder().encode(env.sessionSecret);
   return new jose.SignJWT(payload)
     .setProtectedHeader({ alg: JWT_ALG })
     .setIssuedAt()
-    .setExpirationTime("30d")
+    .setIssuer(env.sessionIssuer)
+    .setAudience(env.sessionAudience)
+    .setExpirationTime("8h")
     .sign(secret);
 }
 
@@ -23,12 +26,15 @@ export async function verifySessionToken(
     return null;
   }
   try {
-    const secret = new TextEncoder().encode(env.appSecret);
+    if (env.sessionSecret.length < 32) return null;
+    const secret = new TextEncoder().encode(env.sessionSecret);
     const { payload } = await jose.jwtVerify(token, secret, {
       algorithms: [JWT_ALG],
+      issuer: env.sessionIssuer,
+      audience: env.sessionAudience,
     });
     const { unionId, clientId } = payload;
-    if (!unionId || !clientId) {
+    if (!unionId || clientId !== env.appId) {
       console.warn("[session] JWT payload missing required fields.");
       return null;
     }

@@ -1,15 +1,23 @@
 import type { Context } from "hono";
-import { setCookie } from "hono/cookie";
+import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import * as jose from "jose";
 import * as cookie from "cookie";
 import { env } from "../lib/env";
 import { getSessionCookieOptions } from "../lib/cookies";
-import { Session } from "@contracts/constants";
-import { Errors } from "@contracts/errors";
+import { Session } from "../../contracts/constants";
+import { Errors } from "../../contracts/errors";
 import { signSessionToken, verifySessionToken } from "./session";
 import { users as kimiUsers } from "./platform";
 import { findUserByUnionId, upsertUser } from "../queries/users";
 import type { TokenResponse } from "./types";
+import { timingSafeEqual } from "node:crypto";
+
+function validOAuthState(actual: string | undefined, expected: string | undefined): boolean {
+  if (!actual || !expected) return false;
+  const actualBytes = Buffer.from(actual);
+  const expectedBytes = Buffer.from(expected);
+  return actualBytes.length === expectedBytes.length && timingSafeEqual(actualBytes, expectedBytes);
+}
 
 async function exchangeAuthCode(
   code: string,
@@ -71,6 +79,24 @@ export async function authenticateRequest(headers: Headers) {
   return user;
 }
 
+export function createOAuthStartHandler() {
+  return (c: Context) => {
+    const state = crypto.randomUUID();
+    const options = getSessionCookieOptions(c.req.raw.headers);
+    setCookie(c, Session.oauthStateCookieName, state, {
+      ...options,
+      maxAge: Session.oauthStateMaxAgeSeconds,
+    });
+    const url = new URL(`${env.kimiAuthUrl}/api/oauth/authorize`);
+    url.searchParams.set("client_id", env.appId);
+    url.searchParams.set("redirect_uri", env.oauthRedirectUri);
+    url.searchParams.set("response_type", "code");
+    url.searchParams.set("scope", "profile");
+    url.searchParams.set("state", state);
+    return c.redirect(url.toString(), 302);
+  };
+}
+
 export function createOAuthCallbackHandler() {
   return async (c: Context) => {
     const code = c.req.query("code");
@@ -88,13 +114,14 @@ export function createOAuthCallbackHandler() {
       );
     }
 
-    if (!code || !state) {
-      return c.json({ error: "code and state are required" }, 400);
+    const expectedState = getCookie(c, Session.oauthStateCookieName);
+    deleteCookie(c, Session.oauthStateCookieName, getSessionCookieOptions(c.req.raw.headers));
+    if (!code || !validOAuthState(state, expectedState)) {
+      return c.json({ error: "Invalid OAuth state" }, 400);
     }
 
     try {
-      const redirectUri = atob(state);
-      const tokenResp = await exchangeAuthCode(code, redirectUri);
+      const tokenResp = await exchangeAuthCode(code, env.oauthRedirectUri);
       const { userId } = await verifyAccessToken(tokenResp.access_token);
       const userProfile = await kimiUsers.getProfile(tokenResp.access_token);
       if (!userProfile) {

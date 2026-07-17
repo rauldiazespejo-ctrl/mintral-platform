@@ -3,6 +3,23 @@ import { createRouter, authedQuery } from "./middleware";
 import { getDb } from "./queries/connection";
 import { cronogramaItems, cronogramaActividadLog, cronogramaAlertas } from "../db/schema";
 import { eq, and, desc } from "drizzle-orm";
+import { TRPCError } from "@trpc/server";
+import { projects } from "../db/schema";
+
+async function requireOwnedProject(projectId: number | undefined, unionId: string) {
+  if (projectId === undefined) throw new TRPCError({ code: "BAD_REQUEST", message: "projectId is required" });
+  const [project] = await getDb().select({ id: projects.id }).from(projects)
+    .where(and(eq(projects.id, projectId), eq(projects.createdBy, unionId)));
+  if (!project) throw new TRPCError({ code: "NOT_FOUND", message: "Project not found" });
+  return projectId;
+}
+
+async function requireOwnedItem(itemId: number, unionId: string) {
+  const [row] = await getDb().select({ id: cronogramaItems.id }).from(cronogramaItems)
+    .innerJoin(projects, and(eq(cronogramaItems.projectId, projects.id), eq(projects.createdBy, unionId)))
+    .where(eq(cronogramaItems.id, itemId));
+  if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Cronograma item not found" });
+}
 
 export const cronogramaRouter = createRouter({
   // List items by project with optional filters
@@ -12,10 +29,11 @@ export const cronogramaRouter = createRouter({
       tipoDocumento: z.enum(["calidad", "hse", "medio_ambiente", "revision_presupuesto", "aprobacion_presupuesto", "todos"]).optional(),
       estado: z.enum(["pendiente", "en_progreso", "en_revision", "aprobado", "rechazado", "completado", "atrasado", "todos"]).optional(),
     }).optional())
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
       const db = getDb();
+      const projectId = await requireOwnedProject(input?.projectId, ctx.user.unionId);
       const conditions = [];
-      if (input?.projectId) conditions.push(eq(cronogramaItems.projectId, input.projectId));
+      conditions.push(eq(cronogramaItems.projectId, projectId));
       if (input?.tipoDocumento && input.tipoDocumento !== "todos") conditions.push(eq(cronogramaItems.tipoDocumento, input.tipoDocumento));
       if (input?.estado && input.estado !== "todos") conditions.push(eq(cronogramaItems.estado, input.estado));
 
@@ -27,8 +45,9 @@ export const cronogramaRouter = createRouter({
   // Get single item by ID
   getById: authedQuery
     .input(z.object({ id: z.number() }))
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
       const db = getDb();
+      await requireOwnedItem(input.id, ctx.user.unionId);
       const [item] = await db.select().from(cronogramaItems).where(eq(cronogramaItems.id, input.id));
       return item ?? null;
     }),
@@ -51,8 +70,9 @@ export const cronogramaRouter = createRouter({
       progresoPorcentaje: z.number().default(0),
       notas: z.string().max(255).optional(),
     }))
-    .mutation(async ({ input }) => {
+    .mutation(async ({ input, ctx }) => {
       const db = getDb();
+      await requireOwnedProject(input.projectId, ctx.user.unionId);
       const [item] = await db.insert(cronogramaItems).values({
         ...input,
         fechaInicio: input.fechaInicio ? new Date(input.fechaInicio) : undefined,
@@ -85,9 +105,10 @@ export const cronogramaRouter = createRouter({
       progresoPorcentaje: z.number().optional(),
       notas: z.string().max(255).optional(),
     }))
-    .mutation(async ({ input }) => {
+    .mutation(async ({ input, ctx }) => {
       const db = getDb();
       const { id, fechaInicio, fechaLimite, ...data } = input;
+      await requireOwnedItem(id, ctx.user.unionId);
 
       await db.update(cronogramaItems).set({
         ...data,
@@ -108,8 +129,9 @@ export const cronogramaRouter = createRouter({
   // Delete item
   delete: authedQuery
     .input(z.object({ id: z.number() }))
-    .mutation(async ({ input }) => {
+    .mutation(async ({ input, ctx }) => {
       const db = getDb();
+      await requireOwnedItem(input.id, ctx.user.unionId);
       await db.delete(cronogramaActividadLog).where(eq(cronogramaActividadLog.itemId, input.id));
       await db.delete(cronogramaAlertas).where(eq(cronogramaAlertas.itemId, input.id));
       await db.delete(cronogramaItems).where(eq(cronogramaItems.id, input.id));
@@ -123,9 +145,10 @@ export const cronogramaRouter = createRouter({
       template: z.enum(["calidad", "hse", "medio_ambiente", "presupuesto", "todas"]),
       fechaInicioBase: z.string().max(255),
     }))
-    .mutation(async ({ input }) => {
+    .mutation(async ({ input, ctx }) => {
       const db = getDb();
       const { projectId, template, fechaInicioBase } = input;
+      await requireOwnedProject(projectId, ctx.user.unionId);
       const baseDate = new Date(fechaInicioBase);
 
       const addDays = (date: Date, days: number) => {
@@ -219,9 +242,10 @@ export const cronogramaRouter = createRouter({
       progresoPorcentaje: z.number().optional(),
       notas: z.string().max(255).optional(),
     }))
-    .mutation(async ({ input }) => {
+    .mutation(async ({ input, ctx }) => {
       const db = getDb();
       const { id, nuevaEtapa, progresoPorcentaje, notas } = input;
+      await requireOwnedItem(id, ctx.user.unionId);
 
       const updates: Record<string, unknown> = { etapa: nuevaEtapa };
       if (progresoPorcentaje !== undefined) updates.progresoPorcentaje = progresoPorcentaje;
@@ -249,8 +273,9 @@ export const cronogramaRouter = createRouter({
       comentario: z.string().min(1).max(255),
       usuario: z.string().max(255).optional(),
     }))
-    .mutation(async ({ input }) => {
+    .mutation(async ({ input, ctx }) => {
       const db = getDb();
+      await requireOwnedItem(input.itemId, ctx.user.unionId);
       await db.insert(cronogramaActividadLog).values({
         itemId: input.itemId,
         usuario: input.usuario,
@@ -263,17 +288,22 @@ export const cronogramaRouter = createRouter({
   // Get alerts for project
   alertas: authedQuery
     .input(z.object({ projectId: z.number().optional() }).optional())
-    .query(async () => {
+    .query(async ({ input, ctx }) => {
       const db = getDb();
-      return db.select().from(cronogramaAlertas)
-        .orderBy(desc(cronogramaAlertas.createdAt));
+      const projectId = await requireOwnedProject(input?.projectId, ctx.user.unionId);
+      return db.select({ alert: cronogramaAlertas }).from(cronogramaAlertas)
+        .innerJoin(cronogramaItems, and(eq(cronogramaAlertas.itemId, cronogramaItems.id), eq(cronogramaItems.projectId, projectId)))
+        .orderBy(desc(cronogramaAlertas.createdAt)).then(rows => rows.map(({ alert }) => alert));
     }),
 
   // Mark alert as read
   marcarAlertaLeida: authedQuery
     .input(z.object({ id: z.number() }))
-    .mutation(async ({ input }) => {
+    .mutation(async ({ input, ctx }) => {
       const db = getDb();
+      const [alert] = await db.select({ itemId: cronogramaAlertas.itemId }).from(cronogramaAlertas).where(eq(cronogramaAlertas.id, input.id));
+      if (!alert) throw new TRPCError({ code: "NOT_FOUND" });
+      await requireOwnedItem(alert.itemId, ctx.user.unionId);
       await db.update(cronogramaAlertas).set({ leida: 1 }).where(eq(cronogramaAlertas.id, input.id));
       return { success: true };
     }),
@@ -281,17 +311,21 @@ export const cronogramaRouter = createRouter({
   // Get activity log for item
   actividadLog: authedQuery
     .input(z.object({ itemId: z.number() }))
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
       const db = getDb();
+      await requireOwnedItem(input.itemId, ctx.user.unionId);
       return db.select().from(cronogramaActividadLog)
         .where(eq(cronogramaActividadLog.itemId, input.itemId))
         .orderBy(desc(cronogramaActividadLog.createdAt));
     }),
 
   // Get stats summary
-  stats: authedQuery.query(async () => {
+  stats: authedQuery
+    .input(z.object({ projectId: z.number() }))
+    .query(async ({ input, ctx }) => {
     const db = getDb();
-    const items = await db.select().from(cronogramaItems);
+    const projectId = await requireOwnedProject(input.projectId, ctx.user.unionId);
+    const items = await db.select().from(cronogramaItems).where(eq(cronogramaItems.projectId, projectId));
     return {
       total: items.length,
       completados: items.filter(i => i.estado === "completado").length,

@@ -5,7 +5,7 @@ import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { appRouter } from "./router";
 import { createContext } from "./context";
 import { env } from "./lib/env";
-import { createOAuthCallbackHandler } from "./kimi/auth";
+import { createOAuthCallbackHandler, createOAuthStartHandler } from "./kimi/auth";
 import { Paths } from "@contracts/constants";
 import health from "./routes/health";
 import { securityHeaders, corsMiddleware, correlationId, requestLogger, validateContentType, generalRateLimit, aiRateLimit, globalErrorHandler } from "./lib/security";
@@ -27,6 +27,7 @@ app.use(bodyLimit({ maxSize: 50 * 1024 * 1024 }));
 app.route("/", health);
 
 // OAuth callback
+app.get(Paths.oauthStart, createOAuthStartHandler());
 app.get(Paths.oauthCallback, createOAuthCallbackHandler());
 
 // Rate limiting for AI endpoints
@@ -47,8 +48,8 @@ app.use("/api/trpc/*", async (c) => {
   });
 });
 
-// Seed endpoint (production only) — MUST be before catch-all
-if (env.isProduction) {
+// Development-only seed endpoint. Production data is managed exclusively by migrations.
+if (!env.isProduction && process.env.ENABLE_DEV_SEED === "true") {
   app.get("/api/seed", async (c) => {
     try {
       const { getDb } = await import("./queries/connection");
@@ -103,7 +104,7 @@ if (env.isProduction) {
       `);
       return c.json({ success: true, message: "Seed completed" });
     } catch (e) {
-      return c.json({ success: false, error: e instanceof Error ? e.message : String(e) }, 500);
+      return c.json({ success: false, error: "Seed operation failed" }, 500);
     }
   });
 }
