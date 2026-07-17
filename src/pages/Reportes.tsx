@@ -143,7 +143,7 @@ export default function Reportes() {
           </div>
           <p className="text-[10px] text-[#666666] uppercase tracking-wider">Ultimo Generado</p>
           <p className="text-sm font-semibold text-[#ededed] mt-1">
-            {ultimoGenerado ? ultimoGenerado.split('-').reverse().join('/') : '--'}
+            {ultimoGenerado ? ultimoGenerado.ultimoGenerado.split('-').reverse().join('/') : '--'}
           </p>
         </div>
       </div>

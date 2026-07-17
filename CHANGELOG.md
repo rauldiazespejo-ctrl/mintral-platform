@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.2 - Security and quality hardening
+
+- Separated OAuth and session secrets, validating issuer, audience and client ID.
+- Added server-side, single-use OAuth state validation.
+- Disabled the seed endpoint in production.
+- Added project ownership checks to project and cronograma routes.
+- Gated Railway deployment on TypeScript, lint, tests and build.
+- Added route-level code splitting and session regression tests.
+
 Todos los cambios notables de este proyecto seran documentados en este archivo.
 
 El formato esta basado en [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),

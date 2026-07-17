@@ -53,7 +53,10 @@ cp .env.example .env
 
 | Variable | Descripcion | Ejemplo |
 |----------|-------------|---------|
-| `DATABASE_URL` | URL de conexion MySQL | `mysql://user:pass@localhost:3306/mintral` |
+| `DATABASE_URL` | URL de conexión PostgreSQL | `postgres://user:pass@localhost:5432/mintral` |
+| `SESSION_SECRET` | Secreto aleatorio de 32+ caracteres para sesiones | generado con `openssl rand -base64 48` |
+| `KIMI_CLIENT_SECRET` | Secreto OAuth de Kimi, solo backend | valor del proveedor |
+| `OAUTH_REDIRECT_URI` | Callback OAuth registrado | `http://localhost:3000/api/oauth/callback` |
 | `OPENAI_API_KEY` | API Key de OpenAI (opcional) | `sk-...` |
 | `LOG_LEVEL` | Nivel de logging | `info` |
 | `NODE_ENV` | Ambiente | `development` |
@@ -114,6 +117,9 @@ Servicios levantados:
 # Ejecutar todos los tests
 npm run test
 
+# Con cobertura y umbrales
+npm run test:coverage
+
 # Con cobertura (reporte HTML en coverage/index.html)
 npm run test:coverage
 
@@ -165,6 +171,9 @@ make test-watch
 - Headers de seguridad: X-Content-Type-Options, X-Frame-Options, CSP, HSTS
 - Correlation IDs para trazabilidad
 - JWT con expiracion y cookies httpOnly
+- El inicio OAuth se realiza en `/api/oauth/start`; el servidor genera y valida un `state` de un solo uso.
+- Los proyectos y registros relacionados se filtran por el `unionId` autenticado para prevenir IDOR.
+- El seed HTTP solo puede habilitarse expresamente en desarrollo con `ENABLE_DEV_SEED=true`; producción usa migraciones.
 
 ---
 

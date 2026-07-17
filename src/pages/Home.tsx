@@ -278,15 +278,15 @@ export default function Home() {
     const list = alertFilter === 'Todas'
       ? alerts
       : alertFilter === 'Críticas'
-        ? alerts.filter(a => a.severity === 'critical')
-        : alerts.filter(a => a.severity === 'warning')
+        ? alerts.filter(a => a.severity === 'alta')
+        : alerts.filter(a => a.severity === 'media')
     return list
   }, [alerts, alertFilter])
 
   /* ─── Active alerts count (critical + warning) ─── */
   const activeAlertCount = useMemo(() => {
     if (!alerts) return 0
-    return alerts.filter(a => a.severity === 'critical' || a.severity === 'warning').length
+    return alerts.filter(a => a.severity === 'alta' || a.severity === 'media').length
   }, [alerts])
 
   /* ─── Count-up animated KPI values ─── */
@@ -352,9 +352,9 @@ export default function Home() {
     return activities.slice(0, 7).map((a, idx) => ({
       id: a.id ?? idx,
       action: a.action || a.description || 'Actividad',
-      target: a.target || '',
+      target: a.description || '',
       time: formatRelativeTime(a.createdAt),
-      type: a.type || 'updated',
+      type: 'updated',
     }))
   }, [activities])
 
@@ -363,11 +363,11 @@ export default function Home() {
     if (!alerts) return []
     return alerts.map((a, idx) => ({
       id: a.id ?? idx,
-      severity: a.severity as 'critical' | 'warning' | 'info',
-      title: a.title,
-      description: a.description || '',
-      oldPrice: a.oldPrice ? `$ ${a.oldPrice.toLocaleString('es-CL')}` : '',
-      newPrice: a.newPrice ? `$ ${a.newPrice.toLocaleString('es-CL')}` : '',
+      severity: (a.severity === 'alta' ? 'critical' : a.severity === 'media' ? 'warning' : 'info') as 'critical' | 'warning' | 'info',
+      title: a.resourceName,
+      description: a.message || '',
+      oldPrice: a.previousPrice ? `$ ${Number(a.previousPrice).toLocaleString('es-CL')}` : '',
+      newPrice: a.currentPrice ? `$ ${Number(a.currentPrice).toLocaleString('es-CL')}` : '',
       time: formatRelativeTime(a.createdAt),
     }))
   }, [alerts])
@@ -798,16 +798,16 @@ export default function Home() {
                 >
                   <div className="flex items-center justify-between mb-2.5">
                     <span className={cn('badge-default', classes.badge)}>
-                      {alert.severity === 'critical' ? 'Crítica' : alert.severity === 'warning' ? 'Advertencia' : 'Info'}
+                      {alert.severity === 'alta' ? 'Crítica' : alert.severity === 'media' ? 'Advertencia' : 'Info'}
                     </span>
-                    <span className="text-caption text-[#666666]">{alert.time}</span>
+                    <span className="text-caption text-[#666666]">{formatRelativeTime(alert.createdAt)}</span>
                   </div>
-                  <p className="text-body-sm font-medium text-[#ededed] mb-1">{alert.title}</p>
-                  <p className="text-caption text-[#a1a1a1] mb-3">{alert.description}</p>
+                  <p className="text-body-sm font-medium text-[#ededed] mb-1">{alert.resourceName}</p>
+                  <p className="text-caption text-[#a1a1a1] mb-3">{alert.message}</p>
                   <div className="flex items-center gap-2 mb-2.5">
-                    <span className="font-mono text-caption text-[#666666] line-through">{alert.oldPrice}</span>
+                    <span className="font-mono text-caption text-[#666666] line-through">{alert.previousPrice}</span>
                     <ArrowRight className="w-3 h-3 text-[#666666]" />
-                    <span className="font-mono text-caption text-error font-medium">{alert.newPrice}</span>
+                    <span className="font-mono text-caption text-error font-medium">{alert.currentPrice}</span>
                   </div>
                   <button className="text-caption text-[#d4a373] hover:text-[#d4a373]-light flex items-center gap-1 transition-colors">
                     Ver detalle <ArrowRight className="w-3 h-3" />
@@ -860,7 +860,7 @@ export default function Home() {
                       key={project.id}
                       initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.2, delay: i * 0.04, ease: [0.4, 0, 0, 0.2, 1] as [number, number, number, number] }}
+                      transition={{ duration: 0.2, delay: i * 0.04, ease: enterEase }}
                       className="border-b border-[#1f1f1f] last:border-0 hover:bg-[#171717] transition-colors cursor-pointer group"
                     >
                       <td className="px-4 py-3">
