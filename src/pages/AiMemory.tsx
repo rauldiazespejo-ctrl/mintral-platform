@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useDeferredValue, useState } from "react";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
@@ -8,9 +8,12 @@ import { Textarea } from "@/components/ui/textarea";
 export default function AiMemory() {
   const projects = trpc.projects.list.useQuery();
   const [projectId, setProjectId] = useState<number | null>(null);
-  const documents = trpc.documents.list.useQuery(
-    projectId ? { projectId } : undefined
-  );
+  const [query, setQuery] = useState("");
+  const deferredQuery = useDeferredValue(query.trim());
+  const documents = trpc.documents.list.useQuery({
+    ...(projectId ? { projectId } : {}),
+    ...(deferredQuery ? { query: deferredQuery } : {}),
+  });
   const create = trpc.documents.create.useMutation();
   const upload = trpc.documents.upload.useMutation();
   const update = trpc.documents.update.useMutation();
@@ -19,8 +22,7 @@ export default function AiMemory() {
   const [name, setName] = useState("");
   const [content, setContent] = useState("");
   const [editingId, setEditingId] = useState<number | null>(null);
-  const refresh = () =>
-    utils.documents.list.invalidate(projectId ? { projectId } : undefined);
+  const refresh = () => utils.documents.list.invalidate();
   const reset = () => {
     setName("");
     setContent("");
@@ -55,8 +57,8 @@ export default function AiMemory() {
       <div>
         <h1 className="text-xl font-semibold">Memoria documental</h1>
         <p className="text-xs text-muted-foreground">
-          Documentos persistidos y aislados por organización. La búsqueda
-          vectorial aún no se presenta como disponible.
+          Documentos persistidos y aislados por organización, con búsqueda
+          textual sobre nombres y contenido extraído.
         </p>
       </div>
       <select
@@ -73,6 +75,12 @@ export default function AiMemory() {
           </option>
         ))}
       </select>
+      <Input
+        value={query}
+        onChange={event => setQuery(event.target.value)}
+        placeholder="Buscar en la memoria documental"
+        aria-label="Buscar documentos"
+      />
       <form onSubmit={submit} className="space-y-3 border rounded-lg p-4">
         <Input
           required

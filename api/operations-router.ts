@@ -1,5 +1,5 @@
 import { TRPCError } from "@trpc/server";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, ilike, or } from "drizzle-orm";
 import { z } from "zod";
 import { apuResources, budgetItems, documents, organizationParameters, wbsNodes } from "../db/schema";
 import { requireOrganizationProject } from "./lib/authorization";
@@ -131,9 +131,10 @@ export const parameterRouter = createRouter({
 });
 
 export const documentRouter = createRouter({
-  list: authedQuery.input(z.object({ projectId: z.number().int().positive().optional() }).optional()).query(async ({ input, ctx }) => {
+  list: authedQuery.input(z.object({ projectId: z.number().int().positive().optional(), query: z.string().trim().max(255).optional() }).optional()).query(async ({ input, ctx }) => {
     const conditions = [eq(documents.organizationId, ctx.organizationId!)];
     if (input?.projectId) { await requireOrganizationProject(input.projectId, ctx.organizationId!); conditions.push(eq(documents.projectId, input.projectId)); }
+    if (input?.query) conditions.push(or(ilike(documents.name, `%${input.query}%`), ilike(documents.content, `%${input.query}%`))!);
     return getDb().select().from(documents).where(and(...conditions)).orderBy(desc(documents.createdAt));
   }),
   create: estimatorProcedure.input(z.object({ projectId: z.number().int().positive().optional(), name: z.string().min(1).max(255), content: z.string().min(1).max(200_000) })).mutation(async ({ input, ctx }) => {

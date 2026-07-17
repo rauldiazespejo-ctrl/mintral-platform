@@ -12,7 +12,7 @@ Plataforma multiempresa para gestionar proyectos y licitaciones mineras, presupu
 | Presupuesto | Crear, editar y eliminar partidas; totales calculados y persistidos |
 | APU | Crear, editar y eliminar recursos por partida; sugerencias IA sujetas a revisión humana |
 | Cronograma | Crear, editar, eliminar, filtrar y consultar historial; Gantt basado en fechas persistidas |
-| Documentos | Texto y extracción validada de PDF/DOCX, aislados por organización/proyecto |
+| Documentos | Texto, extracción validada de PDF/DOCX y búsqueda de contenido por organización/proyecto |
 | IA | Análisis de pliegos, sugerencia APU y predicción con respuesta estructurada validada |
 | Reportes | Exportación CSV y PDF paginado desde datos persistidos |
 | Precios históricos | Catálogo por organización con fuente obligatoria, búsqueda e importación CSV |
