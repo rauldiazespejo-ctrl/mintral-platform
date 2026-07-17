@@ -16,6 +16,7 @@ import {
   ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { trpc } from '@/lib/trpc'
 
 type ProjectStatus = 'Borrador' | 'En Revisión' | 'Enviado' | 'Ganado' | 'Perdido' | 'Archivado'
 type ProjectType = 'Superficie' | 'Subterránea' | 'Industrial' | 'Obra Civil'
@@ -26,16 +27,8 @@ interface Project {
   amount: number; deadline: string; description: string
 }
 
-const mockProjects: Project[] = [
-  { id: '1', code: 'PRJ-2025-001', name: 'Proyecto Rajo Norte — Fase II', client: 'Codelco', type: 'Superficie', region: "O'Higgins", comuna: 'Rancagua', altitude: 450, status: 'Enviado', amount: 4250000000, deadline: '2025-08-15', description: 'Expansión de rajo abierto norte' },
-  { id: '2', code: 'PRJ-2025-002', name: 'Mina Subterránea Nueva Victoria', client: 'Minera Los Pelambres', type: 'Subterránea', region: 'Coquimbo', comuna: 'Salamanca', altitude: 1200, status: 'Borrador', amount: 8700000000, deadline: '2025-12-30', description: 'Desarrollo de nueva mina subterránea' },
-  { id: '3', code: 'PRJ-2025-003', name: 'Planta Concentradora Los Colorados', client: 'CAP Minería', type: 'Industrial', region: 'Atacama', comuna: 'Copiapó', altitude: 380, status: 'Ganado', amount: 12450000000, deadline: '2025-06-20', description: 'Planta de concentración de minerales' },
-  { id: '4', code: 'PRJ-2025-004', name: 'Infraestructura Camino Acceso Mina', client: 'BHP Escondida', type: 'Obra Civil', region: 'Antofagasta', comuna: 'Antofagasta', altitude: 2400, status: 'En Revisión', amount: 2180000000, deadline: '2025-07-10', description: 'Construcción de camino de acceso minero' },
-  { id: '5', code: 'PRJ-2025-005', name: 'Desarrollo Socavón Principal', client: 'Anglo American', type: 'Subterránea', region: 'Atacama', comuna: 'Diego de Almagro', altitude: 2100, status: 'Borrador', amount: 6320000000, deadline: '2026-01-15', description: 'Desarrollo de galería principal' },
-  { id: '6', code: 'PRJ-2025-006', name: 'Instalación Sistema Lixiviación', client: 'Codelco', type: 'Industrial', region: 'Antofagasta', comuna: 'Calama', altitude: 2260, status: 'Enviado', amount: 9850000000, deadline: '2025-09-05', description: 'Sistema de lixiviación en pilas' },
-  { id: '7', code: 'PRJ-2025-007', name: 'Construcción Campamento Minero', client: 'Teck Quebrada Blanca', type: 'Superficie', region: 'Tarapacá', comuna: 'Pica', altitude: 1100, status: 'Enviado', amount: 1450000000, deadline: '2025-05-28', description: 'Campamento para 500 trabajadores' },
-  { id: '8', code: 'PRJ-2025-008', name: 'Obras Civiles Planta Desalación', client: 'Antofagasta Minerals', type: 'Industrial', region: 'Antofagasta', comuna: 'Mejillones', altitude: 15, status: 'Ganado', amount: 3780000000, deadline: '2025-10-20', description: 'Planta de desalinización de agua de mar' },
-]
+const statusLabels = { borrador: 'Borrador', en_revision: 'En Revisión', enviado: 'Enviado', ganado: 'Ganado', perdido: 'Perdido', archivado: 'Archivado' } as const
+const typeLabels = { superficie: 'Superficie', subterranea: 'Subterránea', industrial: 'Industrial', obra_civil: 'Obra Civil' } as const
 
 const formatCLP = (n: number) => `$ ${n.toLocaleString('es-CL', { minimumFractionDigits: 0 })}`
 
@@ -87,7 +80,21 @@ function TypeBadge({ type }: { type: ProjectType }) {
 }
 
 export default function Proyectos() {
-  const [data] = useState<Project[]>(mockProjects)
+  const projectsQuery = trpc.projects.list.useQuery()
+  const data = useMemo<Project[]>(() => (projectsQuery.data ?? []).map((project) => ({
+    id: String(project.id),
+    code: `PRJ-${String(project.id).padStart(6, '0')}`,
+    name: project.name,
+    client: project.client ?? 'Sin cliente',
+    type: typeLabels[project.type],
+    region: project.region ?? 'Sin región',
+    comuna: project.comuna ?? 'Sin comuna',
+    altitude: Number(project.altitud ?? 0),
+    status: statusLabels[project.status],
+    amount: Number(project.montoTotal ?? 0),
+    deadline: project.fechaLimite ? new Date(project.fechaLimite).toISOString() : '',
+    description: project.description ?? '',
+  })), [projectsQuery.data])
   const [sorting, setSorting] = useState<SortingState>([])
   const [globalFilter, setGlobalFilter] = useState('')
   const [statusFilter, setStatusFilter] = useState<ProjectStatus[]>([])
@@ -139,8 +146,8 @@ export default function Proyectos() {
           <p className="text-xs text-[#a1a1a1] mt-1">Gestiona tus proyectos, licitaciones y oportunidades de negocio</p>
         </div>
         <div className="flex items-center gap-3">
-          <button className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-medium text-[#a1a1a1] hover:bg-[#171717] hover:text-[#ededed] transition-all"><Upload className="w-4 h-4" strokeWidth={1.5} />Importar</button>
-          <button className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-xs font-semibold text-white bg-[#d4a373] hover:bg-[#c49365] transition-all"><Plus className="w-4 h-4" strokeWidth={2} />Nuevo Proyecto</button>
+          <button disabled title="Próximamente" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-medium text-[#666] cursor-not-allowed"><Upload className="w-4 h-4" strokeWidth={1.5} />Importar · Próximamente</button>
+          <button disabled title="Próximamente" className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-xs font-semibold text-[#777] bg-[#333] cursor-not-allowed"><Plus className="w-4 h-4" strokeWidth={2} />Nuevo Proyecto · Próximamente</button>
         </div>
       </motion.div>
 
@@ -203,7 +210,11 @@ export default function Proyectos() {
             </thead>
             <tbody>
               <AnimatePresence mode="wait">
-                {table.getRowModel().rows.length === 0 ? (
+                {projectsQuery.isLoading ? (
+                  <tr><td colSpan={columns.length} className="px-4 py-16 text-center text-xs text-[#a1a1a1]">Cargando proyectos…</td></tr>
+                ) : projectsQuery.error ? (
+                  <tr><td colSpan={columns.length} className="px-4 py-16 text-center text-xs text-red-400">No fue posible cargar los proyectos: {projectsQuery.error.message}</td></tr>
+                ) : table.getRowModel().rows.length === 0 ? (
                   <tr key="empty"><td colSpan={columns.length} className="px-4 py-16 text-center"><div className="flex flex-col items-center justify-center"><div className="w-16 h-16 rounded-xl bg-[#111111] border border-[#1f1f1f] flex items-center justify-center mb-4"><Search className="w-8 h-8 text-[#666666]" strokeWidth={1.5} /></div><h3 className="text-sm font-semibold text-[#ededed] mb-1">No se encontraron proyectos</h3><p className="text-xs text-[#a1a1a1]">Intenta ajustar los filtros o crea un nuevo proyecto.</p></div></td></tr>
                 ) : (
                   table.getRowModel().rows.map((row, i) => (

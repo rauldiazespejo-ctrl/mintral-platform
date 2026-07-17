@@ -7,10 +7,12 @@ import {
   integer,
   decimal,
   pgEnum,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 
 // ─── Enums ─────────────────────────────────────────────────
 export const roleEnum = pgEnum("role", ["user", "admin"]);
+export const organizationRoleEnum = pgEnum("organization_role", ["owner", "admin", "estimator", "reviewer", "viewer"]);
 export const projectTypeEnum = pgEnum("project_type", ["superficie", "subterranea", "industrial", "obra_civil"]);
 export const projectStatusEnum = pgEnum("project_status", ["borrador", "en_revision", "enviado", "ganado", "perdido", "archivado"]);
 export const turnoEnum = pgEnum("turno", ["7x7", "5x2", "4x3", "14x14"]);
@@ -44,9 +46,27 @@ export const users = pgTable("users", {
 export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
 
+// ─── Organizations and memberships ───────────────────────
+export const organizations = pgTable("organizations", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 255 }).notNull(),
+  slug: varchar("slug", { length: 100 }).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull().$onUpdate(() => new Date()),
+}, (table) => [uniqueIndex("organizations_slug_idx").on(table.slug)]);
+
+export const organizationMembers = pgTable("organization_members", {
+  id: serial("id").primaryKey(),
+  organizationId: integer("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  role: organizationRoleEnum("role").default("viewer").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [uniqueIndex("organization_members_org_user_idx").on(table.organizationId, table.userId)]);
+
 // ─── Projects ──────────────────────────────────────────────
 export const projects = pgTable("projects", {
   id: serial("id").primaryKey(),
+  organizationId: integer("organization_id").references(() => organizations.id, { onDelete: "cascade" }),
   name: varchar("name", { length: 255 }).notNull(),
   client: varchar("client", { length: 255 }),
   description: text("description"),
@@ -200,3 +220,13 @@ export const cronogramaAlertas = pgTable("cronograma_alertas", {
 });
 
 export type CronogramaAlerta = typeof cronogramaAlertas.$inferSelect;
+
+// ─── Organization parameters ─────────────────────────────
+export const organizationParameters = pgTable("organization_parameters", {
+  id: serial("id").primaryKey(),
+  organizationId: integer("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  category: varchar("category", { length: 100 }).notNull(),
+  key: varchar("key", { length: 100 }).notNull(),
+  value: text("value").notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull().$onUpdate(() => new Date()),
+}, (table) => [uniqueIndex("organization_parameters_org_key_idx").on(table.organizationId, table.key)]);

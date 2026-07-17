@@ -7,6 +7,8 @@ export type TrpcContext = {
   req: Request;
   resHeaders: Headers;
   user?: User;
+  organizationId?: number;
+  organizationRole?: "owner" | "admin" | "estimator" | "reviewer" | "viewer";
 };
 
 export async function createContext(
@@ -14,7 +16,10 @@ export async function createContext(
 ): Promise<TrpcContext> {
   const ctx: TrpcContext = { req: opts.req, resHeaders: opts.resHeaders };
   try {
-    ctx.user = await authenticateRequest(opts.req.headers);
+    const auth = await authenticateRequest(opts.req.headers);
+    ctx.user = auth.user;
+    ctx.organizationId = auth.organizationId;
+    ctx.organizationRole = auth.organizationRole;
   } catch (e) {
     logger.error({ msg: 'Auth validation failed', error: e instanceof Error ? e.message : String(e) });
   }

@@ -1,6 +1,7 @@
 import { useState, useMemo, useRef, useCallback } from 'react';
 import { Plus, Search, CalendarDays } from 'lucide-react';
-import { cronogramaMockData } from '@/data/cronogramaMock';
+import { trpc } from '@/lib/trpc';
+import { toast } from 'sonner';
 import {
   TIPO_DOCUMENTO_LABELS,
   ESTADO_LABELS,
@@ -40,7 +41,26 @@ const tipoOrder: TipoDocumento[] = ['calidad', 'hse', 'medio_ambiente', 'revisio
 
 export default function Cronograma() {
   /* state */
-  const [items, setItems] = useState<CronogramaItem[]>(cronogramaMockData);
+  const projectsQuery = trpc.projects.list.useQuery();
+  const [selectedProjectId, setSelectedProjectId] = useState<number | null>(null);
+  const effectiveProjectId = selectedProjectId ?? projectsQuery.data?.[0]?.id ?? null;
+  const itemsQuery = trpc.cronograma.list.useQuery(
+    effectiveProjectId ? { projectId: effectiveProjectId } : undefined,
+    { enabled: effectiveProjectId !== null },
+  );
+  const utils = trpc.useUtils();
+  const createItem = trpc.cronograma.create.useMutation();
+  const updateItem = trpc.cronograma.update.useMutation();
+  const items = useMemo<CronogramaItem[]>(() => (itemsQuery.data ?? []).map((item) => ({
+    ...item,
+    fechaInicio: item.fechaInicio ? new Date(item.fechaInicio).toISOString().slice(0, 10) : '',
+    fechaLimite: item.fechaLimite ? new Date(item.fechaLimite).toISOString().slice(0, 10) : '',
+    fechaCompletado: item.fechaCompletado ? new Date(item.fechaCompletado).toISOString().slice(0, 10) : null,
+    createdAt: new Date(item.createdAt).toISOString(),
+    updatedAt: new Date(item.updatedAt).toISOString(),
+    progresoPorcentaje: item.progresoPorcentaje ?? 0,
+    diasAlertar: item.diasAlertar ?? 3,
+  })), [itemsQuery.data]);
   const [filterTipo, setFilterTipo] = useState<string>('todos');
   const [filterEstado, setFilterEstado] = useState<string>('todos');
   const [searchText, setSearchText] = useState('');
@@ -140,34 +160,37 @@ export default function Cronograma() {
     setIsDrawerOpen(false);
   };
 
-  const handleSave = (data: Partial<CronogramaItem>) => {
-    if (editingItem) {
-      setItems((prev) =>
-        prev.map((i) => (i.id === editingItem.id ? { ...i, ...data } : i))
-      );
-    } else {
-      const newItem: CronogramaItem = {
-        id: items.length > 0 ? Math.max(...items.map((i) => i.id)) + 1 : 1,
-        projectId: 1,
-        tipoDocumento: data.tipoDocumento || 'calidad',
-        nombre: data.nombre || 'Nuevo Documento',
-        descripcion: null,
-        responsable: data.responsable || null,
-        responsableEmail: null,
-        etapa: 'elaboracion',
-        fechaInicio: data.fechaInicio || new Date().toISOString().split('T')[0],
-        fechaLimite: data.fechaLimite || new Date().toISOString().split('T')[0],
-        fechaCompletado: null,
-        diasAlertar: 2,
-        dependenciaId: null,
-        prioridad: 'media',
-        estado: data.estado || 'pendiente',
-        progresoPorcentaje: data.progresoPorcentaje ?? 0,
-        notas: data.notas || null,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      };
-      setItems((prev) => [...prev, newItem]);
+  const handleSave = async (data: Partial<CronogramaItem>) => {
+    if (!effectiveProjectId || !data.nombre) return;
+    try {
+      if (editingItem) {
+        await updateItem.mutateAsync({
+          id: editingItem.id,
+          nombre: data.nombre,
+          responsable: data.responsable ?? undefined,
+          fechaInicio: data.fechaInicio || undefined,
+          fechaLimite: data.fechaLimite || undefined,
+          estado: data.estado,
+          progresoPorcentaje: data.progresoPorcentaje,
+          notas: data.notas ?? undefined,
+        });
+      } else {
+        await createItem.mutateAsync({
+          projectId: effectiveProjectId,
+          nombre: data.nombre,
+          tipoDocumento: data.tipoDocumento ?? 'calidad',
+          responsable: data.responsable ?? undefined,
+          fechaInicio: data.fechaInicio || undefined,
+          fechaLimite: data.fechaLimite || undefined,
+          estado: data.estado ?? 'pendiente',
+          progresoPorcentaje: data.progresoPorcentaje ?? 0,
+          notas: data.notas ?? undefined,
+        });
+      }
+      await utils.cronograma.list.invalidate({ projectId: effectiveProjectId });
+      toast.success(editingItem ? 'Documento actualizado' : 'Documento creado');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'No fue posible guardar el documento');
     }
   };
 
@@ -191,6 +214,15 @@ export default function Cronograma() {
             Seguimiento de elaboración, revisión y aprobación
           </p>
         </div>
+        <select
+          value={effectiveProjectId ?? ''}
+          onChange={(event) => setSelectedProjectId(Number(event.target.value))}
+          className="bg-[#111] border border-[#1f1f1f] rounded-lg px-3 py-2 text-xs text-[#ededed]"
+          disabled={!projectsQuery.data?.length}
+          aria-label="Proyecto del cronograma"
+        >
+          {(projectsQuery.data ?? []).map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
+        </select>
         <button
           onClick={handleNewItem}
           className="inline-flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-sm text-white transition-all duration-150"

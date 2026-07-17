@@ -2,6 +2,13 @@ import { z } from "zod";
 import { createRouter, authedQuery } from "./middleware";
 import { chatCompletion, hasAIKey } from "./lib/ai";
 import { aiLogger } from "./lib/logger";
+import { TRPCError } from "@trpc/server";
+
+function requireAIProvider() {
+  if (!hasAIKey()) {
+    throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "AI provider is not configured" });
+  }
+}
 
 function tryParseJSON<T>(text: string): T | null {
   try {
@@ -177,8 +184,8 @@ export const aiRouter = createRouter({
     .input(z.object({ content: z.string().min(10), projectName: z.string().max(255).optional() }))
     .mutation(async ({ input }) => {
       const startTime = Date.now();
-      if (hasAIKey()) {
-        try {
+      requireAIProvider();
+      try {
           const system = PARSE_PROMPT;
           const user = `Proyecto: ${input.projectName || "Sin nombre"}\n\nDocumento: ${input.content.substring(0, 12000)}`;
           const result = await chatCompletion(system, user, 0.2);
@@ -187,12 +194,11 @@ export const aiRouter = createRouter({
             aiLogger.info({ projectName: input.projectName, msg: "Document parsed via OpenAI", processingTimeMs: Date.now() - startTime });
             return { success: true as const, data: parsed, source: "openai", processingTimeMs: Date.now() - startTime };
           }
+          throw new Error("AI provider returned an invalid parse response");
         } catch (e) {
-          aiLogger.warn({ msg: "OpenAI parse failed, using heuristic", error: (e as Error).message });
-        }
+          aiLogger.error({ msg: "OpenAI parse failed", error: (e as Error).message });
+          throw new TRPCError({ code: "BAD_GATEWAY", message: "AI document analysis failed", cause: e });
       }
-      const heuristic = generateParseResult(input.content, input.projectName);
-      return { success: true as const, data: heuristic, source: "heuristic", processingTimeMs: Date.now() - startTime };
     }),
 
   // ─── GENERATE APU ──────────────────────────────────────
@@ -200,8 +206,8 @@ export const aiRouter = createRouter({
     .input(z.object({ description: z.string().min(5), altitud: z.string().max(255).optional(), clima: z.string().max(255).optional(), turno: z.string().max(255).optional() }))
     .mutation(async ({ input }) => {
       const startTime = Date.now();
-      if (hasAIKey()) {
-        try {
+      requireAIProvider();
+      try {
           const system = APU_PROMPT;
           const contextParts = [];
           if (input.altitud) contextParts.push(`La faena esta a ${input.altitud} msnm.`);
@@ -214,12 +220,11 @@ export const aiRouter = createRouter({
             aiLogger.info({ description: input.description.substring(0, 50), msg: "APU generated via OpenAI", processingTimeMs: Date.now() - startTime });
             return { success: true as const, data: parsed, source: "openai", processingTimeMs: Date.now() - startTime };
           }
+          throw new Error("AI provider returned an invalid APU response");
         } catch (e) {
-          aiLogger.warn({ msg: "OpenAI APU failed, using heuristic", error: (e as Error).message });
-        }
+          aiLogger.error({ msg: "OpenAI APU failed", error: (e as Error).message });
+          throw new TRPCError({ code: "BAD_GATEWAY", message: "AI APU generation failed", cause: e });
       }
-      const heuristic = generateAPU(input.description, input.altitud, input.clima, input.turno);
-      return { success: true as const, data: heuristic, source: "heuristic", processingTimeMs: Date.now() - startTime };
     }),
 
   // ─── SEARCH HISTORICAL PRICES ─────────────────────────
@@ -244,8 +249,8 @@ export const aiRouter = createRouter({
     .input(z.object({ projectType: z.enum(["superficie", "subterranea", "industrial", "obra_civil"]), altitud: z.number().optional(), distanciaSantiago: z.number().optional(), volumen: z.number().optional(), numTrabajadores: z.number().optional() }))
     .mutation(async ({ input }) => {
       const startTime = Date.now();
-      if (hasAIKey()) {
-        try {
+      requireAIProvider();
+      try {
           const system = `Eres un experto en estimacion de costos para la industria minera chilena. Analiza los parametros y genera un JSON con: {scenarios:[{name,totalCost,costPerUnit,probability,duration,color,bgColor,borderColor}],histogram:[{bin,count}],monthly:[{month,cost}],risks:[{level,title,description,mitigation}],keyFactors:[{name,impact,direction}]}`;
           const user = `Tipo: ${input.projectType}, Altitud: ${input.altitud}m, Distancia a Santiago: ${input.distanciaSantiago}km, Volumen: ${input.volumen}m3, Trabajadores: ${input.numTrabajadores}`;
           const result = await chatCompletion(system, user, 0.3);
@@ -254,25 +259,11 @@ export const aiRouter = createRouter({
             aiLogger.info({ projectType: input.projectType, msg: "Cost predicted via OpenAI", processingTimeMs: Date.now() - startTime });
             return { success: true as const, data: parsed, source: "openai", processingTimeMs: Date.now() - startTime };
           }
+          throw new Error("AI provider returned an invalid prediction response");
         } catch (e) {
-          aiLogger.warn({ msg: "OpenAI predict failed, using heuristic", error: (e as Error).message });
-        }
+          aiLogger.error({ msg: "OpenAI predict failed", error: (e as Error).message });
+          throw new TRPCError({ code: "BAD_GATEWAY", message: "AI cost prediction failed", cause: e });
       }
-      const heuristic = generatePredictCost(input);
-      const risks = [
-        { level: "high" as const, title: "Condiciones geotecnicas adversas", description: "Roca con RMR < 40 que requiere soporte adicional", mitigation: "Incluir 15% de contingencia estructural y programa de geomecanica continuo" },
-        { level: "medium" as const, title: "Altitud > 3.500 msnm", description: "Reduccion de productividad por hipoxia en personal", mitigation: "Programa de aclimatacion, turnos reducidos, oxigeno portatil" },
-        { level: "medium" as const, title: "Distancia a proveedores", description: `${input.distanciaSantiago}km a Santiago incrementa costos logisticos`, mitigation: "Negociar contratos anclados, almacen estrategico en sitio" },
-        { level: "low" as const, title: "Variabilidad de tipo de cambio", description: "USD/CLP volatil afecta equipos importados", mitigation: "Cobertura cambiaria forward para 70% del presupuesto" },
-      ];
-      const keyFactors = [
-        { name: "Volumen de excavacion", impact: 32, direction: "up" as const },
-        { name: "Altitud operacional", impact: Math.round(input.altitud ? (input.altitud / 3500) * 24 : 15), direction: "up" as const },
-        { name: "Distancia logistica", impact: Math.round(input.distanciaSantiago ? (input.distanciaSantiago / 450) * 18 : 12), direction: "up" as const },
-        { name: "Geotecnia", impact: 14, direction: "up" as const },
-        { name: "Tipo de cambio", impact: 8, direction: "down" as const },
-      ];
-      return { success: true as const, data: { ...heuristic, risks, keyFactors }, source: "heuristic", processingTimeMs: Date.now() - startTime };
     }),
 
   // ─── GET STATS ────────────────────────────────────────

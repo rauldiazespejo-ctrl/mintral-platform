@@ -27,7 +27,9 @@ describe("session security", () => {
   it("rejects a modified token", async () => {
     const { signSessionToken, verifySessionToken } = await import("../kimi/session");
     const token = await signSessionToken({ unionId: "user-1", clientId: "test-client" });
-    await expect(verifySessionToken(`${token.slice(0, -1)}x`)).resolves.toBeNull();
+    const [header, payload, signature] = token.split(".");
+    const changedSignature = `${signature[0] === "a" ? "b" : "a"}${signature.slice(1)}`;
+    await expect(verifySessionToken(`${header}.${payload}.${changedSignature}`)).resolves.toBeNull();
   });
 
   it("rejects a token for a different OAuth client", async () => {

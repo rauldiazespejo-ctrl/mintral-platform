@@ -3,6 +3,7 @@ import { createRouter, publicQuery } from "./middleware";
 import { projectRouter, alertRouter, activityRouter } from "./project-router";
 import { cronogramaRouter } from "./cronograma-router";
 import { aiRouter } from "./ai-router";
+import { apuRouter, budgetRouter, parameterRouter } from "./operations-router";
 
 export const appRouter = createRouter({
   ping: publicQuery.query(() => ({ ok: true, ts: Date.now() })),
@@ -12,6 +13,9 @@ export const appRouter = createRouter({
   activities: activityRouter,
   cronograma: cronogramaRouter,
   ai: aiRouter,
+  budget: budgetRouter,
+  apu: apuRouter,
+  parameters: parameterRouter,
 });
 
 export type AppRouter = typeof appRouter;

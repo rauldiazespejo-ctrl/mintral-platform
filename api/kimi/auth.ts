@@ -8,7 +8,7 @@ import { Session } from "../../contracts/constants";
 import { Errors } from "../../contracts/errors";
 import { signSessionToken, verifySessionToken } from "./session";
 import { users as kimiUsers } from "./platform";
-import { findUserByUnionId, upsertUser } from "../queries/users";
+import { findUserByUnionId, getDefaultOrganizationMembership, upsertUser } from "../queries/users";
 import type { TokenResponse } from "./types";
 import { timingSafeEqual } from "node:crypto";
 
@@ -76,7 +76,9 @@ export async function authenticateRequest(headers: Headers) {
   if (!user) {
     throw Errors.forbidden("User not found. Please re-login.");
   }
-  return user;
+  const membership = await getDefaultOrganizationMembership(user.id);
+  if (!membership) throw Errors.forbidden("No organization membership found.");
+  return { user, organizationId: membership.organizationId, organizationRole: membership.role };
 }
 
 export function createOAuthStartHandler() {
