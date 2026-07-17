@@ -14,7 +14,7 @@ Plataforma multiempresa para gestionar proyectos y licitaciones mineras, presupu
 | Cronograma | Crear, editar, eliminar, filtrar y consultar historial; Gantt basado en fechas persistidas |
 | Documentos | Almacenamiento de contenido textual aislado por organización/proyecto |
 | IA | Análisis de pliegos, sugerencia APU y predicción con respuesta estructurada validada |
-| Reportes | Exportación CSV de presupuesto con datos persistidos |
+| Reportes | Exportación CSV y PDF paginado desde datos persistidos |
 | Operación | Migraciones PostgreSQL al arrancar, health checks, logs estructurados y cierre controlado |
 
 Las funciones IA no usan respuestas ficticias: si `OPENAI_API_KEY` no está configurada o el proveedor devuelve una estructura inválida, la operación falla explícitamente. La búsqueda histórica también informa `SERVICE_UNAVAILABLE` hasta conectar una fuente real.
@@ -124,7 +124,7 @@ La importación es atómica: si una fila no pasa la validación, no se inserta n
 ## Limitaciones explícitas
 
 - Documentos admite contenido textual; aún no procesa binarios PDF/DOCX ni almacenamiento de objetos.
-- Reportes exporta CSV; PDF y XLSX todavía no están implementados.
+- Reportes exporta CSV y PDF; XLSX y programación automática todavía no están implementados.
 - No hay una fuente real conectada para precios históricos.
 - El dashboard muestra montos registrados; el esquema aún no almacena costo real ejecutado para compararlo con el estimado.
 
