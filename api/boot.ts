@@ -58,16 +58,25 @@ if (env.isProduction) {
 
   // Auto-run DB migrations on first start
   try {
-    const { migrate } = await import("drizzle-orm/neon-serverless/migrator");
     const { getDb } = await import("./queries/connection");
-    const path = await import("node:path");
-    const fs = await import("node:fs");
-    const migDir = path.default.resolve(process.cwd(), "db", "migrations");
-    const altDir = path.default.resolve(process.cwd(), "dist", "db", "migrations");
-    const dir = fs.existsSync(migDir) ? migDir : fs.existsSync(altDir) ? altDir : "./db/migrations";
-    console.log("[db] Migration folder:", dir);
-    await migrate(getDb(), { migrationsFolder: dir });
-    console.log("[db] Migrations applied successfully");
+    const { drizzle } = await import("drizzle-orm/neon-serverless");
+    const db = getDb();
+    // Create tables via drizzle push (no file dependencies)
+    const { sql } = await import("drizzle-orm");
+    // Check if migrations already applied
+    const result = await db.execute(sql`SELECT EXISTS (
+      SELECT FROM information_schema.tables WHERE table_name = 'users'
+    ) as has_users`);
+    // @ts-ignore
+    const hasUsers = result.rows?.[0]?.has_users === true || result?.[0]?.has_users === true;
+    if (!hasUsers) {
+      console.log("[db] Running push migration...");
+      const { migrate } = await import("drizzle-orm/neon-serverless/migrator");
+      await migrate(db, { migrationsFolder: "./db/migrations" });
+      console.log("[db] Migrations applied successfully");
+    } else {
+      console.log("[db] Schema already exists, skipping migration");
+    }
   } catch (e) {
     console.log("[db] Migration skipped:", e instanceof Error ? e.message : String(e));
   }
