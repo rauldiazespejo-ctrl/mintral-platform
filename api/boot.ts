@@ -47,9 +47,7 @@ app.use("/api/trpc/*", async (c) => {
   });
 });
 
-app.all("/api/*", (c) => c.json({ error: "Not Found" }, 404));
-
-// Seed endpoint (production only)
+// Seed endpoint (production only) — MUST be before catch-all
 if (env.isProduction) {
   app.get("/api/seed", async (c) => {
     try {
@@ -68,6 +66,8 @@ if (env.isProduction) {
     }
   });
 }
+
+app.all("/api/*", (c) => c.json({ error: "Not Found" }, 404));
 
 export default app;
 

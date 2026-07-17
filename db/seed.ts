@@ -1,7 +1,7 @@
 import { getDb } from "../api/queries/connection";
 import { projects, wbsNodes, budgetItems, apuResources, priceAlerts, activities } from "./schema";
 
-async function seed() {
+export async function seed() {
   const db = getDb();
 
   // Insert sample projects
