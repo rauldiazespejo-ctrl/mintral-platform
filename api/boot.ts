@@ -60,7 +60,13 @@ if (env.isProduction) {
   try {
     const { migrate } = await import("drizzle-orm/neon-serverless/migrator");
     const { getDb } = await import("./queries/connection");
-    await migrate(getDb(), { migrationsFolder: "./db/migrations" });
+    const path = await import("node:path");
+    const fs = await import("node:fs");
+    const migDir = path.default.resolve(process.cwd(), "db", "migrations");
+    const altDir = path.default.resolve(process.cwd(), "dist", "db", "migrations");
+    const dir = fs.existsSync(migDir) ? migDir : fs.existsSync(altDir) ? altDir : "./db/migrations";
+    console.log("[db] Migration folder:", dir);
+    await migrate(getDb(), { migrationsFolder: dir });
     console.log("[db] Migrations applied successfully");
   } catch (e) {
     console.log("[db] Migration skipped:", e instanceof Error ? e.message : String(e));
