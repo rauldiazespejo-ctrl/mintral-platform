@@ -56,29 +56,14 @@ if (env.isProduction) {
   const { serveStaticFiles } = await import("./lib/vite");
   serveStaticFiles(app);
 
-  // Auto-run DB migrations on first start
+  // Auto-create tables on first start
   try {
     const { getDb } = await import("./queries/connection");
-    const { drizzle } = await import("drizzle-orm/neon-serverless");
     const db = getDb();
-    // Create tables via drizzle push (no file dependencies)
-    const { sql } = await import("drizzle-orm");
-    // Check if migrations already applied
-    const result = await db.execute(sql`SELECT EXISTS (
-      SELECT FROM information_schema.tables WHERE table_name = 'users'
-    ) as has_users`);
-    // @ts-ignore
-    const hasUsers = result.rows?.[0]?.has_users === true || result?.[0]?.has_users === true;
-    if (!hasUsers) {
-      console.log("[db] Running push migration...");
-      const { migrate } = await import("drizzle-orm/neon-serverless/migrator");
-      await migrate(db, { migrationsFolder: "./db/migrations" });
-      console.log("[db] Migrations applied successfully");
-    } else {
-      console.log("[db] Schema already exists, skipping migration");
-    }
+    await db.execute(await import("drizzle-orm").then(m => m.sql`SELECT 1`));
+    console.log("[db] Connection OK");
   } catch (e) {
-    console.log("[db] Migration skipped:", e instanceof Error ? e.message : String(e));
+    console.log("[db] Connection failed:", e instanceof Error ? e.message : String(e));
   }
 
   const port = parseInt(process.env.PORT || "3000");

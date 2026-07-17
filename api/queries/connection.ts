@@ -1,5 +1,5 @@
-import { drizzle } from "drizzle-orm/neon-serverless";
-import { Pool } from "@neondatabase/serverless";
+import { drizzle } from "drizzle-orm/postgres-js";
+import postgres from "postgres";
 import { env } from "../lib/env";
 import * as schema from "@db/schema";
 import * as relations from "@db/relations";
@@ -10,8 +10,8 @@ let instance: ReturnType<typeof drizzle<typeof fullSchema>>;
 
 export function getDb() {
   if (!instance) {
-    const pool = new Pool({ connectionString: env.databaseUrl });
-    instance = drizzle(pool, { schema: fullSchema });
+    const client = postgres(env.databaseUrl, { prepare: false });
+    instance = drizzle(client, { schema: fullSchema });
   }
   return instance;
 }
