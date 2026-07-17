@@ -8,7 +8,7 @@ import { Session } from "../../contracts/constants";
 import { Errors } from "../../contracts/errors";
 import { signSessionToken, verifySessionToken } from "./session";
 import { users as kimiUsers } from "./platform";
-import { findUserByUnionId, getDefaultOrganizationMembership, upsertUser } from "../queries/users";
+import { findUserByUnionId, getDefaultOrganizationMembership, getOrganizationMembership, upsertUser } from "../queries/users";
 import type { TokenResponse } from "./types";
 import { timingSafeEqual } from "node:crypto";
 
@@ -79,7 +79,9 @@ export async function authenticateRequest(headers: Headers) {
   if (!user) {
     throw Errors.forbidden("User not found. Please re-login.");
   }
-  const membership = await getDefaultOrganizationMembership(user.id);
+  const membership = claim.organizationId
+    ? await getOrganizationMembership(user.id, claim.organizationId)
+    : await getDefaultOrganizationMembership(user.id);
   if (!membership) throw Errors.forbidden("No organization membership found.");
   return { user, organizationId: membership.organizationId, organizationRole: membership.role };
 }
@@ -133,16 +135,19 @@ export function createOAuthCallbackHandler() {
         throw new Error("Failed to fetch user profile from Kimi Open");
       }
 
-      await upsertUser({
+      const user = await upsertUser({
         unionId: userId,
         name: userProfile.name,
         avatar: userProfile.avatar_url,
         lastSignInAt: new Date(),
       });
+      const membership = await getDefaultOrganizationMembership(user.id);
+      if (!membership) throw new Error("No organization membership available after login");
 
       const token = await signSessionToken({
         unionId: userId,
         clientId: env.appId,
+        organizationId: membership.organizationId,
       });
 
       const cookieOpts = getSessionCookieOptions(c.req.raw.headers);

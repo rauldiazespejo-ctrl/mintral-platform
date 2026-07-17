@@ -49,5 +49,6 @@ const requireOrganizationRole = (allowed: TrpcContext["organizationRole"][]) => 
 });
 
 export const organizationAdminProcedure = authedQuery.use(requireOrganizationRole(["owner", "admin"]));
+export const organizationOwnerProcedure = authedQuery.use(requireOrganizationRole(["owner"]));
 export const estimatorProcedure = authedQuery.use(requireOrganizationRole(["owner", "admin", "estimator"]));
 export const reviewerProcedure = authedQuery.use(requireOrganizationRole(["owner", "admin", "estimator", "reviewer"]));

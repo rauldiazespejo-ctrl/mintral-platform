@@ -33,12 +33,16 @@ export async function verifySessionToken(
       issuer: env.sessionIssuer,
       audience: env.sessionAudience,
     });
-    const { unionId, clientId } = payload;
+    const { unionId, clientId, organizationId } = payload;
     if (!unionId || clientId !== env.appId) {
       console.warn("[session] JWT payload missing required fields.");
       return null;
     }
-    return { unionId, clientId } as SessionPayload;
+    if (organizationId !== undefined && (typeof organizationId !== "number" || !Number.isInteger(organizationId) || organizationId <= 0)) {
+      console.warn("[session] JWT contains an invalid organization ID.");
+      return null;
+    }
+    return { unionId, clientId, ...(organizationId ? { organizationId } : {}) } as SessionPayload;
   } catch (error) {
     console.warn("[session] JWT verification failed:", error);
     return null;

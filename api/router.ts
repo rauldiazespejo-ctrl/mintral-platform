@@ -5,6 +5,7 @@ import { cronogramaRouter } from "./cronograma-router";
 import { aiRouter } from "./ai-router";
 import { apuRouter, budgetRouter, documentRouter, parameterRouter } from "./operations-router";
 import { reportRouter } from "./report-router";
+import { organizationRouter } from "./organization-router";
 
 export const appRouter = createRouter({
   ping: publicQuery.query(() => ({ ok: true, ts: Date.now() })),
@@ -19,6 +20,7 @@ export const appRouter = createRouter({
   parameters: parameterRouter,
   documents: documentRouter,
   reports: reportRouter,
+  organization: organizationRouter,
 });
 
 export type AppRouter = typeof appRouter;

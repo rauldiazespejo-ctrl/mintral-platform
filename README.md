@@ -7,7 +7,7 @@ Plataforma multiempresa para gestionar proyectos y licitaciones mineras, presupu
 | Módulo | Capacidades actuales |
 |---|---|
 | Autenticación | OAuth Kimi, sesión JWT en cookie `httpOnly`, estado OAuth de un solo uso |
-| Organizaciones | Aislamiento por organización y roles `owner`, `admin`, `estimator`, `reviewer`, `viewer` |
+| Organizaciones | Aislamiento, selector de organización y gestión protegida de miembros/roles |
 | Proyectos | Crear, editar, archivar, restaurar, eliminar e importar hasta 500 filas CSV por transacción |
 | Presupuesto | Crear, editar y eliminar partidas; totales calculados y persistidos |
 | APU | Crear, editar y eliminar recursos por partida; sugerencias IA sujetas a revisión humana |

@@ -38,6 +38,12 @@ describe("session security", () => {
     await expect(verifySessionToken(token)).resolves.toBeNull();
   });
 
+  it("preserves the selected organization in the signed session", async () => {
+    const { signSessionToken, verifySessionToken } = await import("../kimi/session");
+    const token = await signSessionToken({ unionId: "user-1", clientId: "test-client", organizationId: 42 });
+    await expect(verifySessionToken(token)).resolves.toEqual({ unionId: "user-1", clientId: "test-client", organizationId: 42 });
+  });
+
   it("refuses to sign with a weak secret", async () => {
     process.env.SESSION_SECRET = "weak";
     vi.resetModules();

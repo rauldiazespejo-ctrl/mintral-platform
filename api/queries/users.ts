@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import * as schema from "../../db/schema";
 import type { InsertUser } from "../../db/schema";
@@ -56,6 +56,16 @@ export async function upsertUser(data: InsertUser) {
 
 export async function getDefaultOrganizationMembership(userId: number) {
   const [membership] = await getDb().select().from(schema.organizationMembers)
-    .where(eq(schema.organizationMembers.userId, userId)).limit(1);
+    .where(eq(schema.organizationMembers.userId, userId))
+    .orderBy(asc(schema.organizationMembers.id)).limit(1);
+  return membership;
+}
+
+export async function getOrganizationMembership(userId: number, organizationId: number) {
+  const [membership] = await getDb().select().from(schema.organizationMembers)
+    .where(and(
+      eq(schema.organizationMembers.userId, userId),
+      eq(schema.organizationMembers.organizationId, organizationId),
+    )).limit(1);
   return membership;
 }
