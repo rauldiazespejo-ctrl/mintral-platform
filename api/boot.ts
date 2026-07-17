@@ -54,12 +54,41 @@ if (env.isProduction) {
       const { getDb } = await import("./queries/connection");
       const db = getDb();
       const { sql } = await import("drizzle-orm");
+      // Create tables if not exist
+      await db.execute(sql`
+        CREATE TABLE IF NOT EXISTS projects (
+          id SERIAL PRIMARY KEY,
+          name VARCHAR(255) NOT NULL,
+          client VARCHAR(255),
+          description TEXT,
+          type VARCHAR(50) DEFAULT 'superficie',
+          status VARCHAR(50) DEFAULT 'borrador',
+          region VARCHAR(100),
+          comuna VARCHAR(100),
+          altitud VARCHAR(20),
+          distancia_santiago VARCHAR(50),
+          turno VARCHAR(10) DEFAULT '7x7',
+          monto_total DECIMAL(18,2),
+          fecha_limite TIMESTAMP,
+          fecha_inicio TIMESTAMP,
+          fecha_termino TIMESTAMP,
+          created_by VARCHAR(255),
+          created_at TIMESTAMP DEFAULT NOW(),
+          updated_at TIMESTAMP DEFAULT NOW()
+        );
+        CREATE TABLE IF NOT EXISTS users (
+          id SERIAL PRIMARY KEY,
+          union_id VARCHAR(255) NOT NULL UNIQUE,
+          name VARCHAR(255),
+          email VARCHAR(320),
+          avatar TEXT,
+          role VARCHAR(10) DEFAULT 'user',
+          created_at TIMESTAMP DEFAULT NOW(),
+          updated_at TIMESTAMP DEFAULT NOW(),
+          last_sign_in_at TIMESTAMP DEFAULT NOW()
+        );
+      `);
       // Check if already seeded
-      const check = await db.execute(sql`SELECT COUNT(*) as c FROM information_schema.tables WHERE table_name = 'projects'`);
-      const hasTable = (check as any).rows?.[0]?.c > 0 || (check as any)?.[0]?.c > 0;
-      if (!hasTable) {
-        return c.json({ success: false, error: "Tables not created yet" }, 503);
-      }
       const existing = await db.execute(sql`SELECT COUNT(*) as c FROM projects`);
       const count = (existing as any).rows?.[0]?.c || (existing as any)?.[0]?.c || 0;
       if (count > 0) {
