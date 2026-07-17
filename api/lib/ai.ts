@@ -1,5 +1,3 @@
-import { aiLogger } from './logger';
-
 const KIMI_API_BASE = process.env.KIMI_OPEN_URL || 'https://api.moonshot.cn';
 const KIMI_API_KEY = process.env.KIMI_API_KEY || process.env.OPENAI_API_KEY || '';
 const KIMI_MODEL = process.env.KIMI_MODEL || 'moonshot-v1-8k';

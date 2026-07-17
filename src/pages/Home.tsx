@@ -2,7 +2,7 @@ import { useState, useCallback, useMemo } from 'react'
 import { Link } from 'react-router'
 import { motion } from 'framer-motion'
 import { useAuth } from '@/hooks/useAuth'
-import { trpc } from '@/providers/trpc'
+import { trpc } from '@/lib/trpc'
 import {
   FileSpreadsheet,
   Banknote,
