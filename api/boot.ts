@@ -90,8 +90,8 @@ if (!env.isProduction && process.env.ENABLE_DEV_SEED === "true") {
         );
       `);
       // Check if already seeded
-      const existing = await db.execute(sql`SELECT COUNT(*) as c FROM projects`);
-      const count = (existing as any).rows?.[0]?.c || (existing as any)?.[0]?.c || 0;
+      const [row] = await db.execute(sql<{ c: number | string }>`SELECT COUNT(*) as c FROM projects`);
+      const count = Number(row?.c ?? 0);
       if (count > 0) {
         return c.json({ success: true, message: "Already seeded", projects: count });
       }
@@ -103,7 +103,7 @@ if (!env.isProduction && process.env.ENABLE_DEV_SEED === "true") {
         ('Planta Desalinizadora', 'BHP Escondida', 'industrial', 'borrador', 'Región de Antofagasta', '5x2', 'admin', NOW())
       `);
       return c.json({ success: true, message: "Seed completed" });
-    } catch (e) {
+    } catch {
       return c.json({ success: false, error: "Seed operation failed" }, 500);
     }
   });

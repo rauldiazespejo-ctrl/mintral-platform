@@ -26,10 +26,7 @@ export function useCountUp({
   const rafRef = useRef<number | null>(null)
 
   useEffect(() => {
-    if (!enabled) {
-      setValue(end)
-      return
-    }
+    if (!enabled) return
 
     const animate = (timestamp: number) => {
       if (!startTimeRef.current) startTimeRef.current = timestamp
@@ -58,13 +55,16 @@ export function useCountUp({
     return `${prefix}${integerPart}${decimalPart}${suffix}`
   }
 
-  return formatNumber(value)
+  return formatNumber(enabled ? value : end)
 }
 
 export function useInView(options?: IntersectionObserverInit) {
   const ref = useRef<HTMLDivElement>(null)
   const [isInView, setIsInView] = useState(false)
 
+  const root = options?.root
+  const rootMargin = options?.rootMargin
+  const threshold = options?.threshold
   useEffect(() => {
     const el = ref.current
     if (!el) return
@@ -75,11 +75,11 @@ export function useInView(options?: IntersectionObserverInit) {
           observer.disconnect()
         }
       },
-      { threshold: 0.1, ...options }
+      { root, rootMargin, threshold: threshold ?? 0.1 }
     )
     observer.observe(el)
     return () => observer.disconnect()
-  }, [])
+  }, [root, rootMargin, threshold])
 
   return { ref, isInView }
 }

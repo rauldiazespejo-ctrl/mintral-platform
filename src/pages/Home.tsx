@@ -262,10 +262,6 @@ export default function Home() {
   const { data: activities } = trpc.activities.list.useQuery(undefined, {
     staleTime: 1000 * 60 * 2,
   })
-  const { data: ping } = trpc.ping.useQuery(undefined, {
-    staleTime: 1000 * 60 * 5,
-  })
-
   const userName = user?.name || 'Usuario'
   const currentDate = useMemo(
     () => new Date().toLocaleDateString('es-CL', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }),

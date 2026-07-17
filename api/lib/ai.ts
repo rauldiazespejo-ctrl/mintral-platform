@@ -35,6 +35,6 @@ export async function chatCompletion(
     throw new Error(`Kimi API error (${response.status}): ${text}`);
   }
 
-  const data = await response.json() as any;
+  const data = await response.json() as { choices?: Array<{ message?: { content?: string } }> };
   return data.choices?.[0]?.message?.content || '';
 }

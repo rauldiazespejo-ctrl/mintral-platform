@@ -1,7 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { TIPO_DOCUMENTO_LABELS, ESTADO_LABELS } from '@/types/cronograma';
 import type { CronogramaItem, TipoDocumento, EstadoItem } from '@/types/cronograma';
-import { X } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -28,36 +27,14 @@ const estadoOptions: EstadoItem[] = ['pendiente', 'en_progreso', 'en_revision', 
 export default function TaskEditModal({ isOpen, onClose, onSave, item }: TaskEditModalProps) {
   const isEditing = !!item;
 
-  const [nombre, setNombre] = useState('');
-  const [tipo, setTipo] = useState<TipoDocumento>('calidad');
-  const [responsable, setResponsable] = useState('');
-  const [fechaInicio, setFechaInicio] = useState('');
-  const [fechaLimite, setFechaLimite] = useState('');
-  const [estado, setEstado] = useState<EstadoItem>('pendiente');
-  const [progreso, setProgreso] = useState(0);
-  const [notas, setNotas] = useState('');
-
-  useEffect(() => {
-    if (item) {
-      setNombre(item.nombre);
-      setTipo(item.tipoDocumento);
-      setResponsable(item.responsable || '');
-      setFechaInicio(item.fechaInicio);
-      setFechaLimite(item.fechaLimite);
-      setEstado(item.estado);
-      setProgreso(item.progresoPorcentaje);
-      setNotas(item.notas || '');
-    } else {
-      setNombre('');
-      setTipo('calidad');
-      setResponsable('');
-      setFechaInicio('');
-      setFechaLimite('');
-      setEstado('pendiente');
-      setProgreso(0);
-      setNotas('');
-    }
-  }, [item, isOpen]);
+  const [nombre, setNombre] = useState(item?.nombre ?? '');
+  const [tipo, setTipo] = useState<TipoDocumento>(item?.tipoDocumento ?? 'calidad');
+  const [responsable, setResponsable] = useState(item?.responsable ?? '');
+  const [fechaInicio, setFechaInicio] = useState(item?.fechaInicio ?? '');
+  const [fechaLimite, setFechaLimite] = useState(item?.fechaLimite ?? '');
+  const [estado, setEstado] = useState<EstadoItem>(item?.estado ?? 'pendiente');
+  const [progreso, setProgreso] = useState(item?.progresoPorcentaje ?? 0);
+  const [notas, setNotas] = useState(item?.notas ?? '');
 
   const handleSave = () => {
     onSave({

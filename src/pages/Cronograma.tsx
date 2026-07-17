@@ -6,7 +6,6 @@ import {
   TIPO_DOCUMENTO_LABELS,
   ESTADO_LABELS,
   ESTADO_COLORS,
-  ESTADO_BG_COLORS,
 } from '@/types/cronograma';
 import type { CronogramaItem, TipoDocumento, EstadoItem } from '@/types/cronograma';
 import ProgressBar from '@/components/cronograma/ProgressBar';
@@ -18,17 +17,6 @@ import TaskDetailDrawer from '@/components/cronograma/TaskDetailDrawer';
 import TaskEditModal from '@/components/cronograma/TaskEditModal';
 
 /* ─── helpers ─────────────────────────────────────── */
-
-function daysBetween(d1: Date, d2: Date): number {
-  const t1 = new Date(d1).setHours(0, 0, 0, 0);
-  const t2 = new Date(d2).setHours(0, 0, 0, 0);
-  return Math.round((t2 - t1) / (1000 * 60 * 60 * 24));
-}
-
-function formatDate(dateStr: string): string {
-  const d = new Date(dateStr + 'T00:00:00');
-  return d.toLocaleDateString('es-CL', { month: 'short', day: 'numeric' });
-}
 
 function isWeekend(d: Date): boolean {
   const day = d.getDay();
@@ -152,12 +140,6 @@ export default function Cronograma() {
   const handleNewItem = () => {
     setEditingItem(null);
     setIsModalOpen(true);
-  };
-
-  const handleEditItem = (item: CronogramaItem) => {
-    setEditingItem(item);
-    setIsModalOpen(true);
-    setIsDrawerOpen(false);
   };
 
   const handleSave = async (data: Partial<CronogramaItem>) => {
@@ -411,7 +393,6 @@ export default function Cronograma() {
                 if (groupItems.length === 0 || !expandedGroups[tipo]) return null;
 
                 return groupItems.map((item) => {
-                  const rowIndex = filteredItems.indexOf(item);
                   return (
                     <div
                       key={item.id}
@@ -491,6 +472,7 @@ export default function Cronograma() {
 
       {/* ─── Task Edit Modal ─── */}
       <TaskEditModal
+        key={`${editingItem?.id ?? 'new'}-${isModalOpen}`}
         isOpen={isModalOpen}
         onClose={() => {
           setIsModalOpen(false);

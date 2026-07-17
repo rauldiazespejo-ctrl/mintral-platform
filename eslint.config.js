@@ -6,7 +6,7 @@ import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist']),
+  globalIgnores(['dist', 'coverage']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [
@@ -20,13 +20,26 @@ export default defineConfig([
       globals: globals.browser,
     },
     rules: {
-      // Legacy UI and generated shadcn components are migrated incrementally;
-      // keep findings visible in CI without blocking security releases.
-      '@typescript-eslint/no-explicit-any': 'warn',
-      '@typescript-eslint/no-unused-vars': 'warn',
-      'react-hooks/set-state-in-effect': 'warn',
-      'react-hooks/exhaustive-deps': 'warn',
-      'react-refresh/only-export-components': 'warn',
+      '@typescript-eslint/no-explicit-any': 'error',
+      '@typescript-eslint/no-unused-vars': 'error',
+      'react-hooks/set-state-in-effect': 'error',
+      'react-hooks/exhaustive-deps': 'error',
+      'react-refresh/only-export-components': 'error',
     },
+  },
+  {
+    // shadcn/ui files are vendored generator output and intentionally co-export
+    // variants/helpers alongside components.
+    files: ['src/components/ui/**/*.{ts,tsx}'],
+    rules: {
+      'react-refresh/only-export-components': 'off',
+      'react-hooks/set-state-in-effect': 'off',
+    },
+  },
+  {
+    // TanStack Table intentionally returns non-memoizable functions; React
+    // Compiler documents this integration as an opt-out, not an application bug.
+    files: ['src/pages/Proyectos.tsx'],
+    rules: { 'react-hooks/incompatible-library': 'off' },
   },
 ])
