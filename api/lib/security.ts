@@ -1,4 +1,5 @@
-import { Hono } from 'hono'
+import type { Context, MiddlewareHandler, Next } from 'hono'
+import type { ContentfulStatusCode } from 'hono/utils/http-status'
 import { rateLimiter } from 'hono-rate-limiter'
 import { logger as pinoLogger, auditLogger } from './logger'
 
@@ -10,7 +11,7 @@ export const generalRateLimit = rateLimiter({
   windowMs: 60 * 1000,
   limit: 100,
   standardHeaders: true,
-  keyGenerator: (c) => c.req.header('x-forwarded-for') || 'anonymous',
+  keyGenerator: (c) => c.req.header('cf-connecting-ip') || c.req.header('x-real-ip') || 'anonymous',
   handler: (c) => {
     auditLogger.warn({ path: c.req.path, msg: 'Rate limit exceeded' })
     return c.json(
@@ -24,7 +25,7 @@ export const aiRateLimit = rateLimiter({
   windowMs: 60 * 1000,
   limit: 10,
   standardHeaders: true,
-  keyGenerator: (c) => c.req.header('x-forwarded-for') || 'anonymous',
+  keyGenerator: (c) => c.req.header('cf-connecting-ip') || c.req.header('x-real-ip') || 'anonymous',
   handler: (c) => {
     auditLogger.warn({ path: c.req.path, msg: 'AI rate limit exceeded' })
     return c.json(
@@ -38,8 +39,8 @@ export const aiRateLimit = rateLimiter({
 /*  Security Headers (Helmet-like)                                    */
 /* ------------------------------------------------------------------ */
 
-export function securityHeaders() {
-  return async (c: any, next: any) => {
+export function securityHeaders(): MiddlewareHandler {
+  return async (c: Context, next: Next) => {
     c.header('X-Content-Type-Options', 'nosniff')
     c.header('X-Frame-Options', 'DENY')
     c.header('X-XSS-Protection', '1; mode=block')
@@ -48,7 +49,7 @@ export function securityHeaders() {
     c.header('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload')
     c.header(
       'Content-Security-Policy',
-      "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://api.kimi.ai https://api.openai.com https://*.kimi.ai;"
+      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://api.kimi.ai https://api.openai.com https://*.kimi.ai; frame-ancestors 'none'; base-uri 'self'; form-action 'self';"
     )
     await next()
   }
@@ -58,15 +59,15 @@ export function securityHeaders() {
 /*  CORS Middleware                                                   */
 /* ------------------------------------------------------------------ */
 
-export function corsMiddleware() {
+export function corsMiddleware(): MiddlewareHandler {
   const allowedOrigins = (process.env.CORS_ORIGIN || 'http://localhost:5173,http://localhost:3000')
     .split(',')
     .map((o) => o.trim())
 
-  return async (c: any, next: any) => {
+  return async (c: Context, next: Next) => {
     const origin = c.req.header('origin') || ''
 
-    if (allowedOrigins.includes(origin) || allowedOrigins.includes('*')) {
+    if (allowedOrigins.includes(origin)) {
       c.header('Access-Control-Allow-Origin', origin)
     }
 
@@ -76,7 +77,7 @@ export function corsMiddleware() {
     c.header('Access-Control-Expose-Headers', 'X-Correlation-Id, X-Request-Id, X-RateLimit-Limit, X-RateLimit-Remaining')
 
     if (c.req.method === 'OPTIONS') {
-      return c.text('', 204)
+      return c.body(null, 204)
     }
 
     await next()
@@ -87,8 +88,8 @@ export function corsMiddleware() {
 /*  Correlation ID Middleware                                         */
 /* ------------------------------------------------------------------ */
 
-export function correlationId() {
-  return async (c: any, next: any) => {
+export function correlationId(): MiddlewareHandler {
+  return async (c: Context, next: Next) => {
     const existing = c.req.header('x-correlation-id')
     const cid = existing || crypto.randomUUID()
     c.set('correlationId', cid)
@@ -101,8 +102,8 @@ export function correlationId() {
 /*  Request Logging Middleware                                        */
 /* ------------------------------------------------------------------ */
 
-export function requestLogger() {
-  return async (c: any, next: any) => {
+export function requestLogger(): MiddlewareHandler {
+  return async (c: Context, next: Next) => {
     const start = performance.now()
     const method = c.req.method
     const path = c.req.path
@@ -128,8 +129,8 @@ export function requestLogger() {
 /*  Content-Type Validation                                           */
 /* ------------------------------------------------------------------ */
 
-export function validateContentType() {
-  return async (c: any, next: any) => {
+export function validateContentType(): MiddlewareHandler {
+  return async (c: Context, next: Next) => {
     if (['POST', 'PUT', 'PATCH'].includes(c.req.method)) {
       const ct = c.req.header('content-type') || ''
       if (!ct.includes('application/json') && !ct.includes('multipart/form-data') && c.req.raw.body) {
@@ -147,7 +148,7 @@ export function validateContentType() {
 /*  Error Handler Global                                              */
 /* ------------------------------------------------------------------ */
 
-export function globalErrorHandler(err: any, c: any) {
+export function globalErrorHandler(err: Error & { status?: ContentfulStatusCode }, c: Context) {
   const cid = c.get('correlationId') || 'none'
   const isDev = process.env.NODE_ENV !== 'production'
 
@@ -166,6 +167,6 @@ export function globalErrorHandler(err: any, c: any) {
       correlationId: cid,
       ...(isDev && err.stack ? { stack: err.stack } : {}),
     },
-    err.status || 500
+    err.status ?? 500
   )
 }

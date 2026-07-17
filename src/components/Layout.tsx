@@ -5,13 +5,20 @@ import Sidebar from './Sidebar'
 import Navbar from './Navbar'
 import Footer from './Footer'
 import MobileNav from './MobileNav'
+import { useIsMobile } from '@/hooks/use-mobile'
+import { useAuth } from '@/hooks/useAuth'
 
 export default function Layout() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  const isMobile = useIsMobile()
+  const { isAuthenticated, isLoading } = useAuth({ redirectOnUnauthenticated: true })
 
   const toggleSidebar = useCallback(() => {
     setSidebarCollapsed((prev) => !prev)
   }, [])
+
+  if (isLoading) return <div className="min-h-screen bg-[#0a0a0a] p-6 text-sm text-[#a1a1a1]">Validando sesión…</div>
+  if (!isAuthenticated) return null
 
   return (
     <div
@@ -43,7 +50,7 @@ export default function Layout() {
 
       <motion.div
         initial={false}
-        animate={{ marginLeft: sidebarCollapsed ? 64 : 220 }}
+        animate={{ marginLeft: isMobile ? 0 : sidebarCollapsed ? 64 : 220 }}
         transition={{ duration: 0.2, ease: [0.4, 0, 0.2, 1] }}
         className="flex-1 flex flex-col min-w-0"
       >

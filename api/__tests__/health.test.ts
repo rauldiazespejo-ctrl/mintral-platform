@@ -1,10 +1,8 @@
-import { describe, it, expect, vi, beforeAll } from 'vitest'
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest'
 
-// Mock the DB connection so the health router can be imported without @db/schema
+const database = vi.hoisted(() => ({ execute: vi.fn() }))
 vi.mock('../queries/connection', () => ({
-  getDb: vi.fn(() => ({
-    execute: vi.fn().mockResolvedValue(undefined),
-  })),
+  getDb: vi.fn(() => database),
 }))
 
 describe('Health endpoint', () => {
@@ -13,6 +11,10 @@ describe('Health endpoint', () => {
   beforeAll(async () => {
     const mod = await import('../routes/health')
     healthRouter = mod.default
+  })
+
+  beforeEach(() => {
+    database.execute.mockReset().mockResolvedValue(undefined)
   })
 
   it('should have a GET /health route defined', () => {
@@ -45,5 +47,24 @@ describe('Health endpoint', () => {
     const body = await res.json()
     expect(body).toMatchObject({ status: 'alive' })
     expect(body).toHaveProperty('timestamp')
+  })
+
+  it('GET /ready reports a working database', async () => {
+    const res = await healthRouter.request('/ready')
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({ status: 'ready', checks: { database: { status: 'up' } } })
+  })
+
+  it('GET /ready fails when the database is unavailable', async () => {
+    database.execute.mockRejectedValueOnce(new Error('offline'))
+    const res = await healthRouter.request('/ready')
+    expect(res.status).toBe(503)
+    expect(await res.json()).toMatchObject({ status: 'not_ready', checks: { database: { status: 'down' } } })
+  })
+
+  it('GET /health/detailed includes process metrics and database state', async () => {
+    const res = await healthRouter.request('/health/detailed')
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({ status: 'ok', database: { status: 'up' }, memory: expect.objectContaining({ rss: expect.stringMatching(/ MB$/) }) })
   })
 })

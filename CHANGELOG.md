@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.2 - Security and quality hardening
+
+- Separated OAuth and session secrets, validating issuer, audience and client ID.
+- Added server-side, single-use OAuth state validation.
+- Disabled the seed endpoint in production.
+- Added project ownership checks to project and cronograma routes.
+- Gated Railway deployment on TypeScript, lint, tests and build.
+- Added route-level code splitting and session regression tests.
+
 Todos los cambios notables de este proyecto seran documentados en este archivo.
 
 El formato esta basado en [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
@@ -36,7 +45,7 @@ y este proyecto adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 - Logging estructurado con Pino (5 loggers especializados)
 - Health checks (/health, /ready, /live, /health/detailed)
 - Seguridad: headers Helmet-like, CORS, correlation IDs, validacion Content-Type
-- Docker multi-stage + Docker Compose (app + MySQL + Nginx)
+- Docker multi-stage + Docker Compose (app + PostgreSQL + Nginx)
 - Pipeline CI/CD con GitHub Actions (lint, test, build, security, docker)
 - Makefile con comandos de conveniencia
 - Tests unitarios e integracion (126 tests, 75%+ cobertura en paginas)
@@ -53,5 +62,5 @@ y este proyecto adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 
 ### Changed
 - Stack frontend: React 19 + TypeScript + Vite + Tailwind CSS + shadcn/ui
-- Stack backend: Hono + tRPC 11.x + Drizzle ORM + MySQL 8
+- Stack backend: Hono + tRPC 11.x + Drizzle ORM + PostgreSQL 16
 - Tema de diseno: oscuro minimalista inspirado en Linear.app

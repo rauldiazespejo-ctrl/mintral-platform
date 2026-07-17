@@ -1,31 +1,33 @@
 import { Routes, Route } from 'react-router'
+import { lazy, Suspense } from 'react'
 import Layout from './components/Layout'
-import Home from './pages/Home'
-import Login from "./pages/Login"
-import NotFound from "./pages/NotFound"
-import Proyectos from './pages/Proyectos'
-import Presupuesto from './pages/Presupuesto'
-import IaPliegos from './pages/IaPliegos'
-import IaApus from './pages/IaApus'
-import Parametros from './pages/Parametros'
-import Reportes from './pages/Reportes'
-import Configuracion from './pages/Configuracion'
-import Cronograma from './pages/Cronograma'
-import AiParse from './pages/AiParse'
-import AiApu from './pages/AiApu'
-import AiMemory from './pages/AiMemory'
-import AiPredict from './pages/AiPredict'
+
+const Home = lazy(() => import('./pages/Home'))
+const Login = lazy(() => import('./pages/Login'))
+const NotFound = lazy(() => import('./pages/NotFound'))
+const Proyectos = lazy(() => import('./pages/Proyectos'))
+const Presupuesto = lazy(() => import('./pages/Presupuesto'))
+const Parametros = lazy(() => import('./pages/Parametros'))
+const Reportes = lazy(() => import('./pages/Reportes'))
+const Configuracion = lazy(() => import('./pages/Configuracion'))
+const PreciosHistoricos = lazy(() => import('./pages/PreciosHistoricos'))
+const Cronograma = lazy(() => import('./pages/Cronograma'))
+const AiParse = lazy(() => import('./pages/AiParse'))
+const AiApu = lazy(() => import('./pages/AiApu'))
+const AiMemory = lazy(() => import('./pages/AiMemory'))
+const AiPredict = lazy(() => import('./pages/AiPredict'))
 
 export default function App() {
   return (
+    <Suspense fallback={<div className="p-6 text-sm text-muted-foreground">Cargando…</div>}>
     <Routes>
       <Route element={<Layout />}>
         <Route path="/" element={<Home />} />
         <Route path="/proyectos" element={<Proyectos />} />
         <Route path="/presupuesto" element={<Presupuesto />} />
         <Route path="/cronograma" element={<Cronograma />} />
-        <Route path="/ia/pliegos" element={<IaPliegos />} />
-        <Route path="/ia/apus" element={<IaApus />} />
+        <Route path="/ia/pliegos" element={<AiParse />} />
+        <Route path="/ia/apus" element={<AiApu />} />
         <Route path="/ai/parse" element={<AiParse />} />
         <Route path="/ai/apu" element={<AiApu />} />
         <Route path="/ai/memory" element={<AiMemory />} />
@@ -33,9 +35,11 @@ export default function App() {
         <Route path="/parametros" element={<Parametros />} />
         <Route path="/reportes" element={<Reportes />} />
         <Route path="/configuracion" element={<Configuracion />} />
+        <Route path="/precios-historicos" element={<PreciosHistoricos />} />
       </Route>
       <Route path="/login" element={<Login />} />
       <Route path="*" element={<NotFound />} />
     </Routes>
+    </Suspense>
   )
 }

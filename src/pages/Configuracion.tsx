@@ -1,260 +1,141 @@
 import { useState } from 'react';
+import { Link } from 'react-router';
+import { toast } from 'sonner';
+import { useAuth } from '@/hooks/useAuth';
+import { trpc } from '@/lib/trpc';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
-import { Separator } from '@/components/ui/separator';
-import {
-  Settings, User, Bell, Palette, Plug, Shield, Save, Camera
-} from 'lucide-react';
 
-// ── Types ──────────────────────────────────────────────────
+const roles = ['owner', 'admin', 'estimator', 'reviewer', 'viewer'] as const;
+type OrganizationRole = typeof roles[number];
+const roleLabels: Record<OrganizationRole, string> = {
+  owner: 'Propietario',
+  admin: 'Administrador',
+  estimator: 'Estimador',
+  reviewer: 'Revisor',
+  viewer: 'Lector',
+};
 
-interface ToggleSetting {
-  id: string;
-  label: string;
-  description: string;
-  enabled: boolean;
+function errorMessage(error: unknown, fallback: string) {
+  return error instanceof Error ? error.message : fallback;
 }
 
-// ── Component ──────────────────────────────────────────────
-
 export default function Configuracion() {
-  const [profile, setProfile] = useState({
-    nombre: 'Jose Rodriguez',
-    email: 'jose.rodriguez@mintral.cl',
-    rol: 'Ingeniero de Costos',
-    empresa: 'Mintral Ingenieria',
-  });
+  const { user, organization } = useAuth();
+  const utils = trpc.useUtils();
+  const ai = trpc.ai.getStats.useQuery();
+  const memberships = trpc.organization.memberships.useQuery();
+  const members = trpc.organization.members.useQuery();
+  const rename = trpc.organization.rename.useMutation();
+  const addMember = trpc.organization.addMember.useMutation();
+  const updateMember = trpc.organization.updateMember.useMutation();
+  const removeMember = trpc.organization.removeMember.useMutation();
+  const switchOrganization = trpc.auth.switchOrganization.useMutation();
+  const activeMembership = memberships.data?.find((item) => item.id === organization?.id);
+  const isOwner = organization?.role === 'owner';
+  const [organizationName, setOrganizationName] = useState<string | null>(null);
+  const [unionId, setUnionId] = useState('');
+  const [newRole, setNewRole] = useState<OrganizationRole>('viewer');
 
-  const [notifications, setNotifications] = useState<ToggleSetting[]>([
-    { id: 'email-alerts', label: 'Alertas por Email', description: 'Recibe notificaciones de alertas de precios y plazos', enabled: true },
-    { id: 'push-notifications', label: 'Notificaciones Push', description: 'Notificaciones en tiempo real en el navegador', enabled: true },
-    { id: 'weekly-reports', label: 'Reportes Semanales', description: 'Resumen semanal de actividad enviado por email', enabled: false },
-  ]);
-
-  const [preferences, setPreferences] = useState<ToggleSetting[]>([
-    { id: 'dark-mode', label: 'Modo Oscuro', description: 'Tema oscuro de la interfaz', enabled: true },
-    { id: 'compact-view', label: 'Vista Compacta', description: 'Reduce el espaciado en tablas y listas', enabled: false },
-    { id: 'auto-save', label: 'Autoguardado', description: 'Guarda cambios automaticamente cada 30 segundos', enabled: true },
-  ]);
-
-  const [integrations] = useState([
-    { name: 'ERP SAP', status: 'Conectado', connected: true },
-    { name: 'API CChC', status: 'Conectado', connected: true },
-    { name: 'Google Drive', status: 'Desconectado', connected: false },
-    { name: 'Microsoft Teams', status: 'Desconectado', connected: false },
-  ]);
-
-  const toggleNotification = (id: string) => {
-    setNotifications((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, enabled: !n.enabled } : n))
-    );
+  const refreshOrganization = async () => {
+    await Promise.all([
+      utils.organization.members.invalidate(),
+      utils.organization.memberships.invalidate(),
+      utils.auth.me.invalidate(),
+    ]);
   };
 
-  const togglePreference = (id: string) => {
-    setPreferences((prev) =>
-      prev.map((p) => (p.id === id ? { ...p, enabled: !p.enabled } : p))
-    );
-  };
+  return <div className="space-y-5">
+    <div><h1 className="text-xl font-semibold">Configuración</h1><p className="text-xs text-muted-foreground">Cuenta, organización, permisos e integraciones activas.</p></div>
 
-  const ToggleSwitch = ({ enabled, onToggle }: { enabled: boolean; onToggle: () => void }) => (
-    <button
-      onClick={onToggle}
-      className={`w-9 h-5 rounded-full transition-colors shrink-0 relative ${
-        enabled ? 'bg-emerald-500' : 'bg-[#333]'
-      }`}
-    >
-      <span
-        className={`absolute top-0.5 w-4 h-4 rounded-full bg-white transition-transform ${
-          enabled ? 'left-4.5' : 'left-0.5'
-        }`}
-      />
-    </button>
-  );
+    <section className="border rounded-lg p-5 space-y-2">
+      <h2 className="font-semibold">Cuenta autenticada</h2>
+      <dl className="grid sm:grid-cols-2 gap-3 text-sm">
+        <div><dt className="text-muted-foreground">Nombre</dt><dd>{user?.name ?? 'Sin nombre'}</dd></div>
+        <div><dt className="text-muted-foreground">Correo</dt><dd>{user?.email ?? 'No informado por el proveedor'}</dd></div>
+        <div><dt className="text-muted-foreground">ID de usuario Kimi</dt><dd className="break-all">{user?.unionId ?? '—'}</dd></div>
+        <div><dt className="text-muted-foreground">Rol global</dt><dd>{user?.role ?? '—'}</dd></div>
+        <div><dt className="text-muted-foreground">Rol en organización</dt><dd>{organization?.role ? roleLabels[organization.role] : '—'}</dd></div>
+        <div><dt className="text-muted-foreground">ID de organización</dt><dd>{organization?.id ?? '—'}</dd></div>
+      </dl>
+    </section>
 
-  return (
-    <div className="flex flex-col h-full gap-4">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-lg font-semibold text-[#ededed]">Configuracion</h1>
-          <p className="text-xs text-[#666666] mt-0.5">
-            Administra tu perfil, notificaciones, preferencias e integraciones
-          </p>
-        </div>
-        <Button
-          size="sm"
-          className="text-xs bg-[#d4a373] hover:bg-[#c49365] text-white"
-        >
-          <Save className="w-3.5 h-3.5 mr-1.5" strokeWidth={1.5} />
-          Guardar Cambios
-        </Button>
+    <section className="border rounded-lg p-5 space-y-4">
+      <div><h2 className="font-semibold">Organizaciones</h2><p className="text-xs text-muted-foreground">Cambiar de organización actualiza el aislamiento de todos los proyectos y datos.</p></div>
+      {memberships.error && <p role="alert" className="text-sm text-red-500">{memberships.error.message}</p>}
+      <div className="grid md:grid-cols-2 gap-3">
+        {(memberships.data ?? []).map((item) => <div key={item.id} className="border rounded-md p-3 flex items-center justify-between gap-3 text-sm">
+          <div><strong>{item.name}</strong><p className="text-xs text-muted-foreground">{roleLabels[item.role]} · ID {item.id}</p></div>
+          {item.id === organization?.id
+            ? <span className="text-xs text-emerald-500">Activa</span>
+            : <Button size="sm" variant="outline" disabled={switchOrganization.isPending} onClick={async () => {
+              try {
+                await switchOrganization.mutateAsync({ organizationId: item.id });
+                await utils.invalidate();
+                window.location.assign('/');
+              } catch (error) { toast.error(errorMessage(error, 'No fue posible cambiar de organización')); }
+            }}>Cambiar</Button>}
+        </div>)}
       </div>
+      {isOwner && <form className="flex flex-col sm:flex-row gap-2" onSubmit={async (event) => {
+        event.preventDefault();
+        try {
+          await rename.mutateAsync({ name: organizationName ?? activeMembership?.name ?? '' });
+          await refreshOrganization();
+          setOrganizationName(null);
+          toast.success('Nombre de organización actualizado');
+        } catch (error) { toast.error(errorMessage(error, 'No fue posible actualizar el nombre')); }
+      }}>
+        <Input required minLength={2} maxLength={255} value={organizationName ?? activeMembership?.name ?? ''} onChange={(event) => setOrganizationName(event.target.value)} aria-label="Nombre de organización" />
+        <Button disabled={rename.isPending}>{rename.isPending ? 'Guardando…' : 'Guardar nombre'}</Button>
+      </form>}
+    </section>
 
-      {/* Settings Sections */}
-      <div className="flex-1 overflow-y-auto space-y-4">
-
-        {/* Perfil de Usuario */}
-        <Card className="border-[#1f1f1f] bg-[#111111]">
-          <CardContent className="p-4">
-            <div className="flex items-center gap-2 mb-4">
-              <div className="w-8 h-8 rounded-lg bg-[#d4a373]/15 flex items-center justify-center">
-                <User className="w-4 h-4 text-[#d4a373]" strokeWidth={1.5} />
-              </div>
-              <h2 className="text-sm font-semibold text-[#ededed]">Perfil de Usuario</h2>
-            </div>
-            <div className="flex items-center gap-4 mb-4">
-              <div className="w-16 h-16 rounded-full bg-[#0a0a0a] border border-[#1f1f1f] flex items-center justify-center">
-                <span className="text-xl font-semibold text-[#d4a373]">JR</span>
-              </div>
-              <Button variant="outline" size="sm" className="text-xs border-[#1f1f1f] bg-[#0a0a0a] text-[#a1a1a1] hover:text-[#ededed] hover:bg-[#171717]">
-                <Camera className="w-3.5 h-3.5 mr-1.5" strokeWidth={1.5} />
-                Cambiar Foto
-              </Button>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="text-[10px] text-[#666666] uppercase tracking-wider mb-1 block">Nombre</label>
-                <Input
-                  value={profile.nombre}
-                  onChange={(e) => setProfile({ ...profile, nombre: e.target.value })}
-                  className="bg-[#0a0a0a] border-[#1f1f1f] text-xs text-[#ededed] focus:border-[#d4a373]"
-                />
-              </div>
-              <div>
-                <label className="text-[10px] text-[#666666] uppercase tracking-wider mb-1 block">Email</label>
-                <Input
-                  value={profile.email}
-                  onChange={(e) => setProfile({ ...profile, email: e.target.value })}
-                  className="bg-[#0a0a0a] border-[#1f1f1f] text-xs text-[#ededed] focus:border-[#d4a373]"
-                />
-              </div>
-              <div>
-                <label className="text-[10px] text-[#666666] uppercase tracking-wider mb-1 block">Rol</label>
-                <Input
-                  value={profile.rol}
-                  onChange={(e) => setProfile({ ...profile, rol: e.target.value })}
-                  className="bg-[#0a0a0a] border-[#1f1f1f] text-xs text-[#ededed] focus:border-[#d4a373]"
-                />
-              </div>
-              <div>
-                <label className="text-[10px] text-[#666666] uppercase tracking-wider mb-1 block">Empresa</label>
-                <Input
-                  value={profile.empresa}
-                  onChange={(e) => setProfile({ ...profile, empresa: e.target.value })}
-                  className="bg-[#0a0a0a] border-[#1f1f1f] text-xs text-[#ededed] focus:border-[#d4a373]"
-                />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Notificaciones */}
-        <Card className="border-[#1f1f1f] bg-[#111111]">
-          <CardContent className="p-4">
-            <div className="flex items-center gap-2 mb-4">
-              <div className="w-8 h-8 rounded-lg bg-blue-500/15 flex items-center justify-center">
-                <Bell className="w-4 h-4 text-blue-400" strokeWidth={1.5} />
-              </div>
-              <h2 className="text-sm font-semibold text-[#ededed]">Notificaciones</h2>
-            </div>
-            <div className="space-y-3">
-              {notifications.map((n) => (
-                <div key={n.id} className="flex items-center justify-between">
-                  <div>
-                    <p className="text-xs text-[#ededed]">{n.label}</p>
-                    <p className="text-[10px] text-[#666666] mt-0.5">{n.description}</p>
-                  </div>
-                  <ToggleSwitch enabled={n.enabled} onToggle={() => toggleNotification(n.id)} />
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Preferencias */}
-        <Card className="border-[#1f1f1f] bg-[#111111]">
-          <CardContent className="p-4">
-            <div className="flex items-center gap-2 mb-4">
-              <div className="w-8 h-8 rounded-lg bg-emerald-500/15 flex items-center justify-center">
-                <Palette className="w-4 h-4 text-emerald-400" strokeWidth={1.5} />
-              </div>
-              <h2 className="text-sm font-semibold text-[#ededed]">Preferencias</h2>
-            </div>
-            <div className="space-y-3">
-              {preferences.map((p) => (
-                <div key={p.id} className="flex items-center justify-between">
-                  <div>
-                    <p className="text-xs text-[#ededed]">{p.label}</p>
-                    <p className="text-[10px] text-[#666666] mt-0.5">{p.description}</p>
-                  </div>
-                  <ToggleSwitch enabled={p.enabled} onToggle={() => togglePreference(p.id)} />
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Integraciones */}
-        <Card className="border-[#1f1f1f] bg-[#111111]">
-          <CardContent className="p-4">
-            <div className="flex items-center gap-2 mb-4">
-              <div className="w-8 h-8 rounded-lg bg-purple-500/15 flex items-center justify-center">
-                <Plug className="w-4 h-4 text-purple-400" strokeWidth={1.5} />
-              </div>
-              <h2 className="text-sm font-semibold text-[#ededed]">Integraciones</h2>
-            </div>
-            <div className="space-y-2">
-              {integrations.map((int) => (
-                <div key={int.name} className="flex items-center justify-between py-2 px-3 bg-[#0a0a0a] rounded-lg border border-[#1f1f1f]">
-                  <span className="text-xs text-[#ededed]">{int.name}</span>
-                  <Badge
-                    variant="outline"
-                    className={`text-[9px] ${
-                      int.connected
-                        ? 'text-emerald-400 border-emerald-500/30 bg-emerald-500/10'
-                        : 'text-[#666666] border-[#444] bg-[#333]/50'
-                    }`}
-                  >
-                    {int.status}
-                  </Badge>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Seguridad */}
-        <Card className="border-[#1f1f1f] bg-[#111111]">
-          <CardContent className="p-4">
-            <div className="flex items-center gap-2 mb-4">
-              <div className="w-8 h-8 rounded-lg bg-yellow-500/15 flex items-center justify-center">
-                <Shield className="w-4 h-4 text-yellow-400" strokeWidth={1.5} />
-              </div>
-              <h2 className="text-sm font-semibold text-[#ededed]">Seguridad</h2>
-            </div>
-            <div className="space-y-3">
-              <div>
-                <label className="text-[10px] text-[#666666] uppercase tracking-wider mb-1 block">Contrasena Actual</label>
-                <Input type="password" placeholder="********" className="bg-[#0a0a0a] border-[#1f1f1f] text-xs text-[#ededed] focus:border-[#d4a373]" />
-              </div>
-              <Separator className="bg-[#1f1f1f]" />
-              <div>
-                <label className="text-[10px] text-[#666666] uppercase tracking-wider mb-1 block">Nueva Contrasena</label>
-                <Input type="password" placeholder="Minimo 8 caracteres" className="bg-[#0a0a0a] border-[#1f1f1f] text-xs text-[#ededed] focus:border-[#d4a373]" />
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                className="text-xs border-[#1f1f1f] bg-[#0a0a0a] text-[#a1a1a1] hover:text-[#ededed] hover:bg-[#171717]"
-              >
-                Cambiar Contrasena
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
+    <section className="border rounded-lg p-5 space-y-4">
+      <div><h2 className="font-semibold">Miembros y permisos</h2><p className="text-xs text-muted-foreground">Los usuarios deben iniciar sesión una vez para disponer de un ID que pueda agregarse.</p></div>
+      {isOwner && <form className="grid md:grid-cols-[1fr_180px_auto] gap-2" onSubmit={async (event) => {
+        event.preventDefault();
+        try {
+          await addMember.mutateAsync({ unionId, role: newRole });
+          setUnionId('');
+          await refreshOrganization();
+          toast.success('Miembro agregado');
+        } catch (error) { toast.error(errorMessage(error, 'No fue posible agregar el miembro')); }
+      }}>
+        <Input required maxLength={255} value={unionId} onChange={(event) => setUnionId(event.target.value)} placeholder="ID de usuario Kimi" aria-label="ID de usuario Kimi" />
+        <select value={newRole} onChange={(event) => setNewRole(event.target.value as OrganizationRole)} className="h-9 rounded-md border bg-background px-3 text-sm" aria-label="Rol inicial">
+          {roles.map((role) => <option key={role} value={role}>{roleLabels[role]}</option>)}
+        </select>
+        <Button disabled={addMember.isPending}>{addMember.isPending ? 'Agregando…' : 'Agregar miembro'}</Button>
+      </form>}
+      {members.error && <p role="alert" className="text-sm text-red-500">{members.error.message}</p>}
+      <div className="divide-y border rounded-md">
+        {(members.data ?? []).map((member) => <div key={member.membershipId} className="grid md:grid-cols-[1fr_180px_auto] gap-3 p-3 items-center text-sm">
+          <div><strong>{member.name ?? 'Usuario sin nombre'}</strong>{member.userId === user?.id && <span className="ml-2 text-xs text-emerald-500">Usted</span>}<p className="text-xs text-muted-foreground break-all">{member.email ?? member.unionId}</p></div>
+          {isOwner ? <select value={member.role} disabled={updateMember.isPending} onChange={async (event) => {
+            try {
+              await updateMember.mutateAsync({ membershipId: member.membershipId, role: event.target.value as OrganizationRole });
+              await refreshOrganization();
+              toast.success('Rol actualizado');
+            } catch (error) { toast.error(errorMessage(error, 'No fue posible actualizar el rol')); }
+          }} className="h-9 rounded-md border bg-background px-3 text-sm" aria-label={`Rol de ${member.name ?? member.unionId}`}>
+            {roles.map((role) => <option key={role} value={role}>{roleLabels[role]}</option>)}
+          </select> : <span>{roleLabels[member.role]}</span>}
+          {isOwner && member.userId !== user?.id && <Button variant="destructive" size="sm" disabled={removeMember.isPending} onClick={async () => {
+            if (!window.confirm(`¿Eliminar a ${member.name ?? member.unionId} de la organización?`)) return;
+            try {
+              await removeMember.mutateAsync({ membershipId: member.membershipId });
+              await refreshOrganization();
+              toast.success('Miembro eliminado');
+            } catch (error) { toast.error(errorMessage(error, 'No fue posible eliminar el miembro')); }
+          }}>Eliminar</Button>}
+        </div>)}
       </div>
-    </div>
-  );
+      {!members.isLoading && !members.data?.length && <p className="text-sm text-muted-foreground">No hay miembros registrados.</p>}
+      {!isOwner && <p className="text-xs text-muted-foreground">Sólo un propietario puede agregar, eliminar o cambiar roles.</p>}
+    </section>
+
+    <section className="border rounded-lg p-5 space-y-3"><h2 className="font-semibold">Integraciones</h2><div className="flex items-center justify-between text-sm"><span>Proveedor de inteligencia artificial</span><span className={ai.data?.providerConfigured ? 'text-emerald-500' : 'text-amber-500'}>{ai.isLoading ? 'Verificando…' : ai.data?.providerConfigured ? 'Configurado' : 'No configurado'}</span></div><p className="text-xs text-muted-foreground">Los secretos sólo se administran mediante variables del entorno productivo y nunca se muestran en el navegador.</p></section>
+    <section className="border rounded-lg p-5 space-y-3"><h2 className="font-semibold">Parámetros de organización</h2><p className="text-sm text-muted-foreground">Administre moneda, impuestos, unidades y factores persistentes.</p><Button asChild><Link to="/parametros">Abrir parámetros</Link></Button></section>
+  </div>;
 }

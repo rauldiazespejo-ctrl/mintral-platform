@@ -9,7 +9,7 @@ dist
 *.db
 *.sqlite
 *.sqlite3
-db/migrations/*.sql
+# SQL migrations are source-controlled deployment artifacts.
 # TypeScript cache
 *.tsbuildinfo
 # Build outputs

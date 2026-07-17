@@ -5,7 +5,7 @@ import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { appRouter } from "./router";
 import { createContext } from "./context";
 import { env } from "./lib/env";
-import { createOAuthCallbackHandler } from "./kimi/auth";
+import { createOAuthCallbackHandler, createOAuthStartHandler } from "./kimi/auth";
 import { Paths } from "@contracts/constants";
 import health from "./routes/health";
 import { securityHeaders, corsMiddleware, correlationId, requestLogger, validateContentType, generalRateLimit, aiRateLimit, globalErrorHandler } from "./lib/security";
@@ -27,6 +27,7 @@ app.use(bodyLimit({ maxSize: 50 * 1024 * 1024 }));
 app.route("/", health);
 
 // OAuth callback
+app.get(Paths.oauthStart, createOAuthStartHandler());
 app.get(Paths.oauthCallback, createOAuthCallbackHandler());
 
 // Rate limiting for AI endpoints
@@ -47,8 +48,8 @@ app.use("/api/trpc/*", async (c) => {
   });
 });
 
-// Seed endpoint (production only) — MUST be before catch-all
-if (env.isProduction) {
+// Development-only seed endpoint. Production data is managed exclusively by migrations.
+if (!env.isProduction && process.env.ENABLE_DEV_SEED === "true") {
   app.get("/api/seed", async (c) => {
     try {
       const { getDb } = await import("./queries/connection");
@@ -89,8 +90,8 @@ if (env.isProduction) {
         );
       `);
       // Check if already seeded
-      const existing = await db.execute(sql`SELECT COUNT(*) as c FROM projects`);
-      const count = (existing as any).rows?.[0]?.c || (existing as any)?.[0]?.c || 0;
+      const [row] = await db.execute(sql<{ c: number | string }>`SELECT COUNT(*) as c FROM projects`);
+      const count = Number(row?.c ?? 0);
       if (count > 0) {
         return c.json({ success: true, message: "Already seeded", projects: count });
       }
@@ -102,8 +103,8 @@ if (env.isProduction) {
         ('Planta Desalinizadora', 'BHP Escondida', 'industrial', 'borrador', 'Región de Antofagasta', '5x2', 'admin', NOW())
       `);
       return c.json({ success: true, message: "Seed completed" });
-    } catch (e) {
-      return c.json({ success: false, error: e instanceof Error ? e.message : String(e) }, 500);
+    } catch {
+      return c.json({ success: false, error: "Seed operation failed" }, 500);
     }
   });
 }
@@ -114,21 +115,24 @@ export default app;
 
 if (env.isProduction) {
   const { serve } = await import("@hono/node-server");
+  const { migrate } = await import("drizzle-orm/postgres-js/migrator");
+  const { getDb } = await import("./queries/connection");
   const { serveStaticFiles } = await import("./lib/vite");
   serveStaticFiles(app);
 
-  // Auto-create tables on first start
-  try {
-    const { getDb } = await import("./queries/connection");
-    const db = getDb();
-    await db.execute(await import("drizzle-orm").then(m => m.sql`SELECT 1`));
-    console.log("[db] Connection OK");
-  } catch (e) {
-    console.log("[db] Connection failed:", e instanceof Error ? e.message : String(e));
-  }
+  const migrationsFolder = process.env.MIGRATIONS_FOLDER ?? "db/migrations-v2";
+  await migrate(getDb(), { migrationsFolder });
+  console.log(`[db] Migrations applied from ${migrationsFolder}`);
 
   const port = parseInt(process.env.PORT || "3000");
-  serve({ fetch: app.fetch, port }, () => {
+  const server = serve({ fetch: app.fetch, port }, () => {
     console.log(`Server running on http://localhost:${port}/`);
   });
+  const shutdown = (signal: string) => {
+    console.log(`[server] ${signal} received, shutting down`);
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(1), 10_000).unref();
+  };
+  process.once("SIGTERM", () => shutdown("SIGTERM"));
+  process.once("SIGINT", () => shutdown("SIGINT"));
 }

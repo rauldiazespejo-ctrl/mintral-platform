@@ -7,10 +7,13 @@ import {
   integer,
   decimal,
   pgEnum,
+  uniqueIndex,
+  index,
 } from "drizzle-orm/pg-core";
 
 // ─── Enums ─────────────────────────────────────────────────
 export const roleEnum = pgEnum("role", ["user", "admin"]);
+export const organizationRoleEnum = pgEnum("organization_role", ["owner", "admin", "estimator", "reviewer", "viewer"]);
 export const projectTypeEnum = pgEnum("project_type", ["superficie", "subterranea", "industrial", "obra_civil"]);
 export const projectStatusEnum = pgEnum("project_status", ["borrador", "en_revision", "enviado", "ganado", "perdido", "archivado"]);
 export const turnoEnum = pgEnum("turno", ["7x7", "5x2", "4x3", "14x14"]);
@@ -44,9 +47,27 @@ export const users = pgTable("users", {
 export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
 
+// ─── Organizations and memberships ───────────────────────
+export const organizations = pgTable("organizations", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 255 }).notNull(),
+  slug: varchar("slug", { length: 100 }).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull().$onUpdate(() => new Date()),
+}, (table) => [uniqueIndex("organizations_slug_idx").on(table.slug)]);
+
+export const organizationMembers = pgTable("organization_members", {
+  id: serial("id").primaryKey(),
+  organizationId: integer("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  role: organizationRoleEnum("role").default("viewer").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [uniqueIndex("organization_members_org_user_idx").on(table.organizationId, table.userId)]);
+
 // ─── Projects ──────────────────────────────────────────────
 export const projects = pgTable("projects", {
   id: serial("id").primaryKey(),
+  organizationId: integer("organization_id").references(() => organizations.id, { onDelete: "cascade" }),
   name: varchar("name", { length: 255 }).notNull(),
   client: varchar("client", { length: 255 }),
   description: text("description"),
@@ -58,6 +79,7 @@ export const projects = pgTable("projects", {
   distanciaSantiago: varchar("distancia_santiago", { length: 50 }),
   turno: turnoEnum("turno").default("7x7"),
   montoTotal: decimal("monto_total", { precision: 18, scale: 2 }),
+  costoReal: decimal("costo_real", { precision: 18, scale: 2 }),
   fechaLimite: timestamp("fecha_limite"),
   fechaInicio: timestamp("fecha_inicio"),
   fechaTermino: timestamp("fecha_termino"),
@@ -72,7 +94,7 @@ export type InsertProject = typeof projects.$inferInsert;
 // ─── WBS Nodes ─────────────────────────────────────────────
 export const wbsNodes = pgTable("wbs_nodes", {
   id: serial("id").primaryKey(),
-  projectId: integer("project_id").notNull().references(() => projects.id),
+  projectId: integer("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
   code: varchar("code", { length: 50 }).notNull(),
   name: varchar("name", { length: 255 }).notNull(),
   type: wbsTypeEnum("type").default("partida").notNull(),
@@ -88,8 +110,8 @@ export type InsertWbsNode = typeof wbsNodes.$inferInsert;
 // ─── Budget Items ───────────────────────────────────────────
 export const budgetItems = pgTable("budget_items", {
   id: serial("id").primaryKey(),
-  wbsNodeId: integer("wbs_node_id").notNull().references(() => wbsNodes.id),
-  projectId: integer("project_id").notNull().references(() => projects.id),
+  wbsNodeId: integer("wbs_node_id").notNull().references(() => wbsNodes.id, { onDelete: "cascade" }),
+  projectId: integer("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
   description: varchar("description", { length: 500 }),
   unit: varchar("unit", { length: 50 }),
   quantity: varchar("quantity", { length: 50 }),
@@ -107,7 +129,7 @@ export type InsertBudgetItem = typeof budgetItems.$inferInsert;
 // ─── APU Resources ──────────────────────────────────────────
 export const apuResources = pgTable("apu_resources", {
   id: serial("id").primaryKey(),
-  budgetItemId: integer("budget_item_id").notNull().references(() => budgetItems.id),
+  budgetItemId: integer("budget_item_id").notNull().references(() => budgetItems.id, { onDelete: "cascade" }),
   type: apuTypeEnum("type").notNull(),
   description: varchar("description", { length: 255 }).notNull(),
   unit: varchar("unit", { length: 50 }),
@@ -124,7 +146,7 @@ export type InsertApuResource = typeof apuResources.$inferInsert;
 // ─── Price Alerts ──────────────────────────────────────────
 export const priceAlerts = pgTable("price_alerts", {
   id: serial("id").primaryKey(),
-  projectId: integer("project_id").references(() => projects.id),
+  projectId: integer("project_id").references(() => projects.id, { onDelete: "cascade" }),
   resourceName: varchar("resource_name", { length: 255 }).notNull(),
   severity: severityEnum("severity").default("media").notNull(),
   currentPrice: decimal("current_price", { precision: 18, scale: 2 }),
@@ -141,7 +163,7 @@ export type InsertPriceAlert = typeof priceAlerts.$inferInsert;
 // ─── Activities ────────────────────────────────────────────
 export const activities = pgTable("activities", {
   id: serial("id").primaryKey(),
-  projectId: integer("project_id").references(() => projects.id),
+  projectId: integer("project_id").references(() => projects.id, { onDelete: "cascade" }),
   userName: varchar("user_name", { length: 255 }),
   action: varchar("action", { length: 100 }).notNull(),
   description: text("description"),
@@ -154,7 +176,7 @@ export type InsertActivity = typeof activities.$inferInsert;
 // ─── Cronograma Items ─────────────────────────────────────
 export const cronogramaItems = pgTable("cronograma_items", {
   id: serial("id").primaryKey(),
-  projectId: integer("project_id").references(() => projects.id),
+  projectId: integer("project_id").references(() => projects.id, { onDelete: "cascade" }),
   tipoDocumento: tipoDocEnum("tipo_documento").notNull(),
   nombre: varchar("nombre", { length: 255 }).notNull(),
   descripcion: text("descripcion"),
@@ -180,7 +202,7 @@ export type InsertCronogramaItem = typeof cronogramaItems.$inferInsert;
 // ─── Cronograma Actividad Log ────────────────────────────
 export const cronogramaActividadLog = pgTable("cronograma_actividad_log", {
   id: serial("id").primaryKey(),
-  itemId: integer("item_id").notNull().references(() => cronogramaItems.id),
+  itemId: integer("item_id").notNull().references(() => cronogramaItems.id, { onDelete: "cascade" }),
   usuario: varchar("usuario", { length: 100 }),
   accion: accionLogEnum("accion").notNull(),
   descripcion: text("descripcion"),
@@ -192,7 +214,7 @@ export type CronogramaActividadLog = typeof cronogramaActividadLog.$inferSelect;
 // ─── Cronograma Alertas ──────────────────────────────────
 export const cronogramaAlertas = pgTable("cronograma_alertas", {
   id: serial("id").primaryKey(),
-  itemId: integer("item_id").notNull().references(() => cronogramaItems.id),
+  itemId: integer("item_id").notNull().references(() => cronogramaItems.id, { onDelete: "cascade" }),
   tipo: alertaTipoEnum("tipo").notNull(),
   mensaje: varchar("mensaje", { length: 500 }),
   leida: integer("leida").default(0),
@@ -200,3 +222,43 @@ export const cronogramaAlertas = pgTable("cronograma_alertas", {
 });
 
 export type CronogramaAlerta = typeof cronogramaAlertas.$inferSelect;
+
+// ─── Organization parameters ─────────────────────────────
+export const organizationParameters = pgTable("organization_parameters", {
+  id: serial("id").primaryKey(),
+  organizationId: integer("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  category: varchar("category", { length: 100 }).notNull(),
+  key: varchar("key", { length: 100 }).notNull(),
+  value: text("value").notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull().$onUpdate(() => new Date()),
+}, (table) => [uniqueIndex("organization_parameters_org_key_idx").on(table.organizationId, table.key)]);
+
+export const documents = pgTable("documents", {
+  id: serial("id").primaryKey(),
+  organizationId: integer("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  projectId: integer("project_id").references(() => projects.id, { onDelete: "cascade" }),
+  name: varchar("name", { length: 255 }).notNull(),
+  content: text("content").notNull(),
+  status: varchar("status", { length: 30 }).default("stored").notNull(),
+  sourceType: varchar("source_type", { length: 100 }).default("text/plain").notNull(),
+  sourceSize: integer("source_size").default(0).notNull(),
+  pageCount: integer("page_count"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const historicalPrices = pgTable("historical_prices", {
+  id: serial("id").primaryKey(),
+  organizationId: integer("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  resourceName: varchar("resource_name", { length: 255 }).notNull(),
+  category: varchar("category", { length: 100 }).notNull(),
+  unit: varchar("unit", { length: 50 }).notNull(),
+  price: decimal("price", { precision: 18, scale: 2 }).notNull(),
+  currency: varchar("currency", { length: 3 }).default("CLP").notNull(),
+  region: varchar("region", { length: 100 }),
+  source: varchar("source", { length: 500 }).notNull(),
+  observedAt: timestamp("observed_at").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [
+  index("historical_prices_org_date_idx").on(table.organizationId, table.observedAt),
+  index("historical_prices_org_resource_idx").on(table.organizationId, table.resourceName),
+]);

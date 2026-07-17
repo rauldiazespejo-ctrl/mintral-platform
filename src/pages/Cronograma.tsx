@@ -1,11 +1,11 @@
 import { useState, useMemo, useRef, useCallback } from 'react';
 import { Plus, Search, CalendarDays } from 'lucide-react';
-import { cronogramaMockData } from '@/data/cronogramaMock';
+import { trpc } from '@/lib/trpc';
+import { toast } from 'sonner';
 import {
   TIPO_DOCUMENTO_LABELS,
   ESTADO_LABELS,
   ESTADO_COLORS,
-  ESTADO_BG_COLORS,
 } from '@/types/cronograma';
 import type { CronogramaItem, TipoDocumento, EstadoItem } from '@/types/cronograma';
 import ProgressBar from '@/components/cronograma/ProgressBar';
@@ -18,17 +18,6 @@ import TaskEditModal from '@/components/cronograma/TaskEditModal';
 
 /* ─── helpers ─────────────────────────────────────── */
 
-function daysBetween(d1: Date, d2: Date): number {
-  const t1 = new Date(d1).setHours(0, 0, 0, 0);
-  const t2 = new Date(d2).setHours(0, 0, 0, 0);
-  return Math.round((t2 - t1) / (1000 * 60 * 60 * 24));
-}
-
-function formatDate(dateStr: string): string {
-  const d = new Date(dateStr + 'T00:00:00');
-  return d.toLocaleDateString('es-CL', { month: 'short', day: 'numeric' });
-}
-
 function isWeekend(d: Date): boolean {
   const day = d.getDay();
   return day === 0 || day === 6;
@@ -40,7 +29,27 @@ const tipoOrder: TipoDocumento[] = ['calidad', 'hse', 'medio_ambiente', 'revisio
 
 export default function Cronograma() {
   /* state */
-  const [items, setItems] = useState<CronogramaItem[]>(cronogramaMockData);
+  const projectsQuery = trpc.projects.list.useQuery();
+  const [selectedProjectId, setSelectedProjectId] = useState<number | null>(null);
+  const effectiveProjectId = selectedProjectId ?? projectsQuery.data?.[0]?.id ?? null;
+  const itemsQuery = trpc.cronograma.list.useQuery(
+    effectiveProjectId ? { projectId: effectiveProjectId } : undefined,
+    { enabled: effectiveProjectId !== null },
+  );
+  const utils = trpc.useUtils();
+  const createItem = trpc.cronograma.create.useMutation();
+  const updateItem = trpc.cronograma.update.useMutation();
+  const deleteItem = trpc.cronograma.delete.useMutation();
+  const items = useMemo<CronogramaItem[]>(() => (itemsQuery.data ?? []).map((item) => ({
+    ...item,
+    fechaInicio: item.fechaInicio ? new Date(item.fechaInicio).toISOString().slice(0, 10) : '',
+    fechaLimite: item.fechaLimite ? new Date(item.fechaLimite).toISOString().slice(0, 10) : '',
+    fechaCompletado: item.fechaCompletado ? new Date(item.fechaCompletado).toISOString().slice(0, 10) : null,
+    createdAt: new Date(item.createdAt).toISOString(),
+    updatedAt: new Date(item.updatedAt).toISOString(),
+    progresoPorcentaje: item.progresoPorcentaje ?? 0,
+    diasAlertar: item.diasAlertar ?? 3,
+  })), [itemsQuery.data]);
   const [filterTipo, setFilterTipo] = useState<string>('todos');
   const [filterEstado, setFilterEstado] = useState<string>('todos');
   const [searchText, setSearchText] = useState('');
@@ -59,9 +68,19 @@ export default function Cronograma() {
   const leftScrollRef = useRef<HTMLDivElement>(null);
   const rightScrollRef = useRef<HTMLDivElement>(null);
 
-  /* gantt config */
-  const ganttStartDate = new Date(2025, 6, 1); // Jul 1, 2025
-  const ganttDaysVisible = 35;
+  /* gantt config derived from persisted task dates */
+  const { ganttStartDate, ganttDaysVisible } = useMemo(() => {
+    const starts = items.map((item) => Date.parse(`${item.fechaInicio}T00:00:00`)).filter(Number.isFinite);
+    const ends = items.map((item) => Date.parse(`${item.fechaLimite}T00:00:00`)).filter(Number.isFinite);
+    const start = new Date(starts.length ? Math.min(...starts) : Date.now());
+    start.setHours(0, 0, 0, 0);
+    start.setDate(start.getDate() - 3);
+    const defaultEnd = new Date(start);
+    defaultEnd.setDate(defaultEnd.getDate() + 34);
+    const end = new Date(ends.length ? Math.max(...ends) : defaultEnd.getTime());
+    const days = Math.max(35, Math.ceil((end.getTime() - start.getTime()) / 86_400_000) + 4);
+    return { ganttStartDate: start, ganttDaysVisible: days };
+  }, [items]);
   const dayWidth = 40;
   const ganttTotalWidth = ganttDaysVisible * dayWidth;
 
@@ -134,40 +153,59 @@ export default function Cronograma() {
     setIsModalOpen(true);
   };
 
-  const handleEditItem = (item: CronogramaItem) => {
-    setEditingItem(item);
-    setIsModalOpen(true);
-    setIsDrawerOpen(false);
+  const handleSave = async (data: Partial<CronogramaItem>): Promise<boolean> => {
+    if (!effectiveProjectId || !data.nombre) return false;
+    try {
+      if (editingItem) {
+        await updateItem.mutateAsync({
+          id: editingItem.id,
+          nombre: data.nombre,
+          responsable: data.responsable ?? undefined,
+          fechaInicio: data.fechaInicio || undefined,
+          fechaLimite: data.fechaLimite || undefined,
+          estado: data.estado,
+          progresoPorcentaje: data.progresoPorcentaje,
+          notas: data.notas ?? undefined,
+        });
+      } else {
+        await createItem.mutateAsync({
+          projectId: effectiveProjectId,
+          nombre: data.nombre,
+          tipoDocumento: data.tipoDocumento ?? 'calidad',
+          responsable: data.responsable ?? undefined,
+          fechaInicio: data.fechaInicio || undefined,
+          fechaLimite: data.fechaLimite || undefined,
+          estado: data.estado ?? 'pendiente',
+          progresoPorcentaje: data.progresoPorcentaje ?? 0,
+          notas: data.notas ?? undefined,
+        });
+      }
+      await utils.cronograma.list.invalidate({ projectId: effectiveProjectId });
+      toast.success(editingItem ? 'Documento actualizado' : 'Documento creado');
+      return true;
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'No fue posible guardar el documento');
+      return false;
+    }
   };
 
-  const handleSave = (data: Partial<CronogramaItem>) => {
-    if (editingItem) {
-      setItems((prev) =>
-        prev.map((i) => (i.id === editingItem.id ? { ...i, ...data } : i))
-      );
-    } else {
-      const newItem: CronogramaItem = {
-        id: items.length > 0 ? Math.max(...items.map((i) => i.id)) + 1 : 1,
-        projectId: 1,
-        tipoDocumento: data.tipoDocumento || 'calidad',
-        nombre: data.nombre || 'Nuevo Documento',
-        descripcion: null,
-        responsable: data.responsable || null,
-        responsableEmail: null,
-        etapa: 'elaboracion',
-        fechaInicio: data.fechaInicio || new Date().toISOString().split('T')[0],
-        fechaLimite: data.fechaLimite || new Date().toISOString().split('T')[0],
-        fechaCompletado: null,
-        diasAlertar: 2,
-        dependenciaId: null,
-        prioridad: 'media',
-        estado: data.estado || 'pendiente',
-        progresoPorcentaje: data.progresoPorcentaje ?? 0,
-        notas: data.notas || null,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      };
-      setItems((prev) => [...prev, newItem]);
+  const handleEdit = (item: CronogramaItem) => {
+    setIsDrawerOpen(false);
+    setSelectedItem(null);
+    setEditingItem(item);
+    setIsModalOpen(true);
+  };
+
+  const handleDelete = async (item: CronogramaItem) => {
+    if (!effectiveProjectId || !window.confirm(`¿Eliminar "${item.nombre}" y su historial?`)) return;
+    try {
+      await deleteItem.mutateAsync({ id: item.id });
+      setIsDrawerOpen(false);
+      setSelectedItem(null);
+      await utils.cronograma.list.invalidate({ projectId: effectiveProjectId });
+      toast.success('Documento eliminado');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'No fue posible eliminar el documento');
     }
   };
 
@@ -191,8 +229,18 @@ export default function Cronograma() {
             Seguimiento de elaboración, revisión y aprobación
           </p>
         </div>
+        <select
+          value={effectiveProjectId ?? ''}
+          onChange={(event) => setSelectedProjectId(Number(event.target.value))}
+          className="bg-[#111] border border-[#1f1f1f] rounded-lg px-3 py-2 text-xs text-[#ededed]"
+          disabled={!projectsQuery.data?.length}
+          aria-label="Proyecto del cronograma"
+        >
+          {(projectsQuery.data ?? []).map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
+        </select>
         <button
           onClick={handleNewItem}
+          disabled={!effectiveProjectId}
           className="inline-flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-sm text-white transition-all duration-150"
           style={{ background: '#d4a373' }}
         >
@@ -379,7 +427,6 @@ export default function Cronograma() {
                 if (groupItems.length === 0 || !expandedGroups[tipo]) return null;
 
                 return groupItems.map((item) => {
-                  const rowIndex = filteredItems.indexOf(item);
                   return (
                     <div
                       key={item.id}
@@ -455,10 +502,13 @@ export default function Cronograma() {
           setIsDrawerOpen(false);
           setSelectedItem(null);
         }}
+        onEdit={handleEdit}
+        onDelete={handleDelete}
       />
 
       {/* ─── Task Edit Modal ─── */}
       <TaskEditModal
+        key={`${editingItem?.id ?? 'new'}-${isModalOpen}`}
         isOpen={isModalOpen}
         onClose={() => {
           setIsModalOpen(false);

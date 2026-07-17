@@ -1,0 +1,1 @@
+ALTER TABLE "projects" ADD COLUMN "costo_real" numeric(18, 2);

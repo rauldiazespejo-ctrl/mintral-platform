@@ -22,5 +22,13 @@ export default defineConfig({
       "src/**/*.spec.ts",
       "src/**/*.spec.tsx",
     ],
+    coverage: {
+      thresholds: {
+        statements: 70,
+        branches: 50,
+        functions: 50,
+        lines: 75,
+      },
+    },
   },
 });

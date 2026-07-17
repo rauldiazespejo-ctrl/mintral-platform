@@ -21,8 +21,6 @@ export default function GanttBar({ item, startDate, dayWidth, onClick }: GanttBa
 
   const left = daysBetween(startDate, start) * dayWidth;
   const width = Math.max(2, daysBetween(start, end) * dayWidth);
-  const progressWidth = (item.progresoPorcentaje / 100) * width;
-
   const color = ESTADO_COLORS[item.estado];
 
   return (

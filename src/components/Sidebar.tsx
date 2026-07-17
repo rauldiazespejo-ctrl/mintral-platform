@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   LayoutDashboard, FolderKanban, FileSpreadsheet, CalendarDays,
-  ScanEye, Sparkles, SlidersHorizontal, FileBarChart, Settings,
+  SlidersHorizontal, FileBarChart, Settings,
   ChevronDown, ChevronsLeft, ChevronsRight, Pickaxe,
   FileSearch, BrainCircuit, Database, TrendingUp, Bot,
 } from 'lucide-react'
@@ -28,18 +28,16 @@ const iaNavItem: NavItem = {
   label: 'IA Mintral',
   icon: Bot,
   path: '/ai',
-  badge: 'NUEVO',
   children: [
-    { label: 'Parse', icon: FileSearch, path: '/ai/parse', badge: 'RAG' },
+    { label: 'Parse', icon: FileSearch, path: '/ai/parse' },
     { label: 'APU', icon: BrainCircuit, path: '/ai/apu' },
     { label: 'Memoria', icon: Database, path: '/ai/memory' },
-    { label: 'Predict', icon: TrendingUp, path: '/ai/predict', badge: 'MC' },
+    { label: 'Predict', icon: TrendingUp, path: '/ai/predict' },
   ],
 }
 
 const bottomNavItems: NavItem[] = [
-  { label: 'IA Pliegos', icon: ScanEye, path: '/ia/pliegos' },
-  { label: 'IA APUs', icon: Sparkles, path: '/ia/apus' },
+  { label: 'Precios historicos', icon: TrendingUp, path: '/precios-historicos' },
   { label: 'Parametros', icon: SlidersHorizontal, path: '/parametros' },
   { label: 'Reportes', icon: FileBarChart, path: '/reportes' },
 ]
