@@ -5,6 +5,19 @@ Todos los cambios notables de este proyecto seran documentados en este archivo.
 El formato esta basado en [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 y este proyecto adhiere a [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.1] - 2026-07-17
+
+### Fixed
+- Corregido typo critico en openai.ts (`proces..._KEY` → `process.env.OPENAI_API_KEY`) que inhabilitaba la IA
+- Eliminadas 10 dependencias fantasma no utilizadas (ag-grid, @aws-sdk/*, @dnd-kit, @hookform/resolvers, input-otp, vaul)
+- Creado GitHub Actions CI/CD real (lint + typecheck + test + build)
+- Sincronizada version package.json a 1.0.0 (estaba 0.0.0)
+- Creado db/init.sql faltante para docker-compose
+- Creados tests unitarios basicos (App, health, helpers)
+
+### Changed
+- Actualizada documentacion de tests en README (refleja estado real)
+
 ## [1.0.0] - 2026-07-01
 
 ### Added

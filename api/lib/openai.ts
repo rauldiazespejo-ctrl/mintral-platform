@@ -28,7 +28,8 @@ export async function chatCompletion(
     });
     return response.choices[0]?.message?.content || '';
   } catch (error) {
-    aiLogger.error('OpenAI API error:', error);
+    const errMsg = error instanceof Error ? error.message : String(error);
+    aiLogger.error({ msg: 'OpenAI API error', error: errMsg });
     throw new Error('Failed to get AI response');
   }
 }

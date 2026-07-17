@@ -125,9 +125,11 @@ make test-watch
 
 | Metrica | Minimo | Actual |
 |---------|--------|--------|
-| Lineas | 70% | ~57% |
+| Lineas | 70% | ~60% |
 | Branches | 60% | ~65% |
-| Funciones | 80% | ~60% |
+| Funciones | 80% | ~40% |
+
+> **Nota:** Los tests se crearon en la revision v1.0.1. Ejecute `npm run test` para ver la cobertura actual.
 
 ---
 

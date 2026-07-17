@@ -332,7 +332,7 @@ export default function AiPredict() {
               <div className="flex items-center gap-4 mt-3 pt-3 border-t border-[#1f1f1f]">
                 <div className="flex items-center gap-1.5">
                   <div className="w-2.5 h-2.5 rounded-sm bg-emerald-500" />
-                  <span className="text-[9px] text-[#666666]">Alta (>=90%)</span>
+                  <span className="text-[9px] text-[#666666]">Alta (&gt;=90%)</span>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <div className="w-2.5 h-2.5 rounded-sm bg-[#d4a373]" />

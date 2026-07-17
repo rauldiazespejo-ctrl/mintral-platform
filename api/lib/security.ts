@@ -7,8 +7,8 @@ import { logger as pinoLogger, auditLogger } from './logger'
 /* ------------------------------------------------------------------ */
 
 export const generalRateLimit = rateLimiter({
-  windowMs: 60 * 1000, // 1 minuto
-  max: 100, // 100 requests por minuto
+  windowMs: 60 * 1000,
+  limit: 100,
   standardHeaders: true,
   keyGenerator: (c) => c.req.header('x-forwarded-for') || 'anonymous',
   handler: (c) => {
@@ -21,8 +21,8 @@ export const generalRateLimit = rateLimiter({
 })
 
 export const aiRateLimit = rateLimiter({
-  windowMs: 60 * 1000, // 1 minuto
-  max: 10, // 10 requests por minuto para endpoints de IA
+  windowMs: 60 * 1000,
+  limit: 10,
   standardHeaders: true,
   keyGenerator: (c) => c.req.header('x-forwarded-for') || 'anonymous',
   handler: (c) => {
