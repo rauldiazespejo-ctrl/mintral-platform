@@ -78,6 +78,7 @@ export const projects = pgTable("projects", {
   distanciaSantiago: varchar("distancia_santiago", { length: 50 }),
   turno: turnoEnum("turno").default("7x7"),
   montoTotal: decimal("monto_total", { precision: 18, scale: 2 }),
+  costoReal: decimal("costo_real", { precision: 18, scale: 2 }),
   fechaLimite: timestamp("fecha_limite"),
   fechaInicio: timestamp("fecha_inicio"),
   fechaTermino: timestamp("fecha_termino"),

@@ -15,6 +15,13 @@
       "when": 1784304868105,
       "tag": "0001_funny_luckman",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1784306751231,
+      "tag": "0002_dashing_maverick",
+      "breakpoints": true
     }
   ]
 }

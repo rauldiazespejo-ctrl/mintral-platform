@@ -257,6 +257,10 @@ export default function Home() {
   const bidAmount = useCountUp({ end: stats?.totalMonto ?? 0, enabled: isInView, prefix: '$ ' })
   const winRate = useCountUp({ end: stats?.tasaGanancia ?? 0, enabled: isInView, decimals: 1, suffix: '%' })
   const alertCount = useCountUp({ end: activeAlertCount, enabled: isInView, suffix: '' })
+  const costVariance = stats?.desviacionPorcentaje
+  const costTrackingTrend = (stats?.proyectosConCostoReal ?? 0) > 0
+    ? `${stats?.proyectosConCostoReal} con costo real · ${costVariance === null || costVariance === undefined ? 'sin base estimada' : `${costVariance > 0 ? '+' : ''}${costVariance}% desviación`}`
+    : `${stats?.enviados ?? 0} proyectos enviados`
 
   /* ─── Project Status Data (for stacked bar) ─── */
   const projectStatusData = useMemo(() => {
@@ -326,10 +330,14 @@ export default function Home() {
   }, [projects, timeRange])
 
   const projectAmountData = useMemo(() => (projects ?? [])
-    .filter((project) => parseMonto(project.montoTotal) > 0)
+    .filter((project) => parseMonto(project.montoTotal) > 0 || project.costoReal !== null)
     .sort((left, right) => parseMonto(right.montoTotal) - parseMonto(left.montoTotal))
     .slice(0, 8)
-    .map((project) => ({ proyecto: project.name, monto: parseMonto(project.montoTotal) / 1_000_000 })), [projects])
+    .map((project) => ({
+      proyecto: project.name,
+      estimado: parseMonto(project.montoTotal) / 1_000_000,
+      real: project.costoReal === null ? null : parseMonto(project.costoReal) / 1_000_000,
+    })), [projects])
 
   /* ─── Active Projects (for table, only non-archived) ─── */
   const activeProjectsData = useMemo(() => {
@@ -448,8 +456,8 @@ export default function Home() {
           iconColor="text-[#d4a373]"
           label="Monto en Licitaciones"
           displayValue={bidAmount}
-          trend={`${stats?.enviados ?? 0} proyectos enviados`}
-          trendColor="text-[#a1a1a1]"
+          trend={costTrackingTrend}
+          trendColor={(costVariance ?? 0) > 0 ? 'text-warning' : 'text-[#a1a1a1]'}
           trendIcon={Banknote}
           delay={0.05}
         />
@@ -631,13 +639,13 @@ export default function Home() {
 
       {/* ─── Section 5+6: Est vs Real + Project Status ─── */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 md:gap-6">
-        {/* Persisted project amounts */}
+        {/* Persisted estimated and actual project costs */}
         <FadeIn delay={0.1} className="xl:col-span-8">
           <div className="dashboard-card">
             <div className="flex items-center justify-between mb-6">
               <div>
-                <h2 className="text-h2 text-[#ededed]">Montos por Proyecto</h2>
-                <p className="text-caption text-[#666666] mt-1">Ocho mayores montos totales persistidos</p>
+                <h2 className="text-h2 text-[#ededed]">Estimado vs. Costo Real</h2>
+                <p className="text-caption text-[#666666] mt-1">Ocho mayores proyectos; el costo real sólo aparece cuando fue registrado</p>
               </div>
               <Link to="/proyectos" className="flex items-center gap-2 bg-[#0a0a0a] border-[#1f1f1f] px-3 py-1.5 rounded-lg text-body-sm text-[#a1a1a1] hover:bg-[#171717] transition-colors">
                 Todos los proyectos
@@ -656,7 +664,8 @@ export default function Home() {
                     tickFormatter={(v) => `${Number(v).toLocaleString('es-CL')}M`}
                   />
                   <Tooltip content={<CustomTooltip />} />
-                  <Bar dataKey="monto" name="Monto total" fill="#d4a373" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="estimado" name="Estimado" fill="#d4a373" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="real" name="Costo real" fill="#3b82f6" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>

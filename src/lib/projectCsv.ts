@@ -10,6 +10,7 @@ export type ProjectImportRow = {
   distanciaSantiago?: string;
   turno?: '7x7' | '5x2' | '4x3' | '14x14';
   montoTotal?: string;
+  costoReal?: string;
   fechaLimite?: string;
   fechaInicio?: string;
 };
@@ -109,6 +110,8 @@ export function parseProjectCsv(text: string): ProjectImportRow[] {
     }
     const amount = value(cells, ['montototal', 'monto', 'amount']);
     if (amount) result.montoTotal = normalizeMoney(amount);
+    const actualCost = value(cells, ['costoreal', 'real', 'actualcost']);
+    if (actualCost) result.costoReal = normalizeMoney(actualCost);
     return result;
   });
 }

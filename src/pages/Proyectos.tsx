@@ -27,7 +27,7 @@ type ProjectType = 'Superficie' | 'Subterránea' | 'Industrial' | 'Obra Civil'
 interface Project {
   id: string; code: string; name: string; client: string; type: ProjectType
   region: string; comuna: string; altitude: number; status: ProjectStatus
-  amount: number; deadline: string; description: string
+  amount: number; actualCost: number | null; deadline: string; description: string
   rawStatus: 'borrador' | 'en_revision' | 'enviado' | 'ganado' | 'perdido' | 'archivado'
 }
 
@@ -101,6 +101,7 @@ export default function Proyectos() {
   const [editClient, setEditClient] = useState('')
   const [editStatus, setEditStatus] = useState<Project['rawStatus']>('borrador')
   const [editAmount, setEditAmount] = useState('0')
+  const [editActualCost, setEditActualCost] = useState('')
   const [editDeadline, setEditDeadline] = useState('')
   const fileInputRef = useRef<HTMLInputElement>(null)
   const data = useMemo<Project[]>(() => (projectsQuery.data ?? []).map((project) => ({
@@ -114,6 +115,7 @@ export default function Proyectos() {
     altitude: Number(project.altitud ?? 0),
     status: statusLabels[project.status],
     amount: Number(project.montoTotal ?? 0),
+    actualCost: project.costoReal === null ? null : Number(project.costoReal),
     deadline: project.fechaLimite ? new Date(project.fechaLimite).toISOString() : '',
     description: project.description ?? '',
     rawStatus: project.status,
@@ -141,6 +143,7 @@ export default function Proyectos() {
     setEditClient(project.client === 'Sin cliente' ? '' : project.client)
     setEditStatus(project.rawStatus)
     setEditAmount(String(project.amount))
+    setEditActualCost(project.actualCost === null ? '' : String(project.actualCost))
     setEditDeadline(project.deadline ? project.deadline.slice(0, 10) : '')
   }, [])
 
@@ -165,6 +168,7 @@ export default function Proyectos() {
     { accessorKey: 'region', header: 'Ubicación', cell: ({ row }) => <span className="text-xs text-[#ededed]">{row.original.comuna}, {row.original.altitude.toLocaleString('es-CL')} msnm</span>, size: 160 },
     { accessorKey: 'status', header: 'Estado', cell: ({ getValue }) => <StatusBadge status={getValue<ProjectStatus>()} />, size: 140 },
     { accessorKey: 'amount', header: 'Monto Total', cell: ({ getValue }) => <span className="font-mono text-xs text-[#ededed] text-right block">{formatCLP(getValue<number>())}</span>, size: 160 },
+    { accessorKey: 'actualCost', header: 'Costo Real', cell: ({ getValue }) => { const value = getValue<number | null>(); return <span className="font-mono text-xs text-[#ededed] text-right block">{value === null ? 'Sin registrar' : formatCLP(value)}</span> }, size: 160 },
     { accessorKey: 'deadline', header: 'Fecha Límite', cell: ({ getValue }) => {
       const raw = getValue<string>()
       if (!raw) return <span className="text-[10px] text-[#666666]">Sin fecha</span>
@@ -206,13 +210,14 @@ export default function Proyectos() {
         <button disabled={createProject.isPending} className="rounded-lg bg-[#d4a373] text-white text-sm font-semibold">{createProject.isPending ? 'Guardando…' : 'Crear proyecto'}</button>
       </form>}
 
-      {editingProject && <form onSubmit={async (event) => { event.preventDefault(); try { await updateProject.mutateAsync({ id: Number(editingProject.id), name: editName, client: editClient || null, status: editStatus, montoTotal: editAmount || null, fechaLimite: editDeadline || null }); await utils.projects.list.invalidate(); setEditingProject(null); toast.success('Proyecto actualizado'); } catch (error) { toast.error(error instanceof Error ? error.message : 'No fue posible actualizar el proyecto'); } }} className="grid md:grid-cols-6 gap-3 border border-[#1f1f1f] rounded-xl p-4">
+      {editingProject && <form onSubmit={async (event) => { event.preventDefault(); try { await updateProject.mutateAsync({ id: Number(editingProject.id), name: editName, client: editClient || null, status: editStatus, montoTotal: editAmount || null, costoReal: editActualCost || null, fechaLimite: editDeadline || null }); await utils.projects.list.invalidate(); await utils.projects.stats.invalidate(); setEditingProject(null); toast.success('Proyecto actualizado'); } catch (error) { toast.error(error instanceof Error ? error.message : 'No fue posible actualizar el proyecto'); } }} className="grid md:grid-cols-7 gap-3 border border-[#1f1f1f] rounded-xl p-4">
         <input required value={editName} onChange={(event) => setEditName(event.target.value)} aria-label="Nombre del proyecto" className="md:col-span-2 bg-[#0a0a0a] border border-[#1f1f1f] rounded-lg px-3 py-2 text-sm" />
         <input value={editClient} onChange={(event) => setEditClient(event.target.value)} aria-label="Cliente" className="bg-[#0a0a0a] border border-[#1f1f1f] rounded-lg px-3 py-2 text-sm" />
         <select value={editStatus} onChange={(event) => setEditStatus(event.target.value as Project['rawStatus'])} aria-label="Estado" className="bg-[#0a0a0a] border border-[#1f1f1f] rounded-lg px-3 py-2 text-sm"><option value="borrador">Borrador</option><option value="en_revision">En revisión</option><option value="enviado">Enviado</option><option value="ganado">Ganado</option><option value="perdido">Perdido</option><option value="archivado">Archivado</option></select>
         <input type="number" min="0" step="0.01" value={editAmount} onChange={(event) => setEditAmount(event.target.value)} aria-label="Monto total" className="bg-[#0a0a0a] border border-[#1f1f1f] rounded-lg px-3 py-2 text-sm" />
+        <input type="number" min="0" step="0.01" value={editActualCost} onChange={(event) => setEditActualCost(event.target.value)} aria-label="Costo real" placeholder="Costo real" className="bg-[#0a0a0a] border border-[#1f1f1f] rounded-lg px-3 py-2 text-sm" />
         <input type="date" value={editDeadline} onChange={(event) => setEditDeadline(event.target.value)} aria-label="Fecha límite" className="bg-[#0a0a0a] border border-[#1f1f1f] rounded-lg px-3 py-2 text-sm" />
-        <button disabled={updateProject.isPending} className="md:col-span-5 rounded-lg bg-[#d4a373] text-white py-2 text-sm font-semibold">{updateProject.isPending ? 'Guardando…' : 'Guardar cambios'}</button>
+        <button disabled={updateProject.isPending} className="md:col-span-6 rounded-lg bg-[#d4a373] text-white py-2 text-sm font-semibold">{updateProject.isPending ? 'Guardando…' : 'Guardar cambios'}</button>
         <button type="button" onClick={() => setEditingProject(null)} className="rounded-lg border border-[#1f1f1f] py-2 text-sm">Cancelar</button>
       </form>}
 

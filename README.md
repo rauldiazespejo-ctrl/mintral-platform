@@ -8,7 +8,7 @@ Plataforma multiempresa para gestionar proyectos y licitaciones mineras, presupu
 |---|---|
 | Autenticación | OAuth Kimi, sesión JWT en cookie `httpOnly`, estado OAuth de un solo uso |
 | Organizaciones | Aislamiento, selector de organización y gestión protegida de miembros/roles |
-| Proyectos | Crear, editar, archivar, restaurar, eliminar e importar hasta 500 filas CSV por transacción |
+| Proyectos | Crear, editar, archivar, restaurar, eliminar, importar CSV y controlar estimado versus costo real |
 | Presupuesto | Crear, editar y eliminar partidas; totales calculados y persistidos |
 | APU | Crear, editar y eliminar recursos por partida; sugerencias IA sujetas a revisión humana |
 | Cronograma | Crear, editar, eliminar, filtrar y consultar historial; Gantt basado en fechas persistidas |
@@ -108,7 +108,7 @@ PostgreSQL sólo se expone a la red interna de Compose. Nginx publica el puerto 
 
 ## Importación CSV de proyectos
 
-La primera fila debe incluir `nombre` (también se acepta `name` o `proyecto`). Se admiten separadores coma o punto y coma, campos entre comillas y los encabezados opcionales `cliente`, `descripcion`, `tipo`, `estado`, `region`, `comuna`, `altitud`, `distanciaSantiago`, `turno`, `montoTotal`, `fechaInicio` y `fechaLimite`.
+La primera fila debe incluir `nombre` (también se acepta `name` o `proyecto`). Se admiten separadores coma o punto y coma, campos entre comillas y los encabezados opcionales `cliente`, `descripcion`, `tipo`, `estado`, `region`, `comuna`, `altitud`, `distanciaSantiago`, `turno`, `montoTotal`, `costoReal`, `fechaInicio` y `fechaLimite`.
 
 La importación es atómica: si una fila no pasa la validación, no se inserta ninguna.
 
@@ -126,6 +126,5 @@ La importación es atómica: si una fila no pasa la validación, no se inserta n
 - Documentos admite contenido textual; aún no procesa binarios PDF/DOCX ni almacenamiento de objetos.
 - Reportes exporta CSV y PDF; XLSX y programación automática todavía no están implementados.
 - No hay una fuente real conectada para precios históricos.
-- El dashboard muestra montos registrados; el esquema aún no almacena costo real ejecutado para compararlo con el estimado.
 
 Consulta [CHANGELOG.md](./CHANGELOG.md) para el historial de versiones.

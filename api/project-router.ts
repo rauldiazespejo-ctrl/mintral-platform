@@ -4,6 +4,7 @@ import { getDb } from "./queries/connection";
 import { projects, priceAlerts, activities } from "../db/schema";
 import { and, desc, eq } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
+import { calculateCostTracking } from "./lib/project-stats";
 
 const inOrganization = (organizationId: number) => eq(projects.organizationId, organizationId);
 const dateInput = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD").refine((value) => !Number.isNaN(Date.parse(`${value}T00:00:00Z`)), "Invalid date");
@@ -20,6 +21,7 @@ const projectInput = z.object({
   distanciaSantiago: z.string().max(255).optional(),
   turno: z.enum(["7x7", "5x2", "4x3", "14x14"]).default("7x7"),
   montoTotal: decimalInput.optional(),
+  costoReal: decimalInput.optional(),
   fechaLimite: dateInput.optional(),
   fechaInicio: dateInput.optional(),
 });
@@ -78,7 +80,7 @@ export const projectRouter = createRouter({
     .input(z.object({
       id: z.number().int().positive(), name: z.string().min(1).max(255).optional(), client: z.string().max(255).nullable().optional(),
       description: z.string().max(5000).nullable().optional(), status: z.enum(["borrador", "en_revision", "enviado", "ganado", "perdido", "archivado"]).optional(),
-      montoTotal: decimalInput.nullable().optional(), fechaLimite: dateInput.nullable().optional(),
+      montoTotal: decimalInput.nullable().optional(), costoReal: decimalInput.nullable().optional(), fechaLimite: dateInput.nullable().optional(),
     }))
     .mutation(async ({ input, ctx }) => {
       const { id, fechaLimite, ...values } = input;
@@ -124,6 +126,7 @@ export const projectRouter = createRouter({
       const monto = Number(p.montoTotal ?? 0);
       return sum + monto;
     }, 0);
+    const costTracking = calculateCostTracking(allProjects);
     const enviados = allProjects.filter(p => p.status === "enviado").length;
     const ganados = allProjects.filter(p => p.status === "ganado").length;
     const adjudicados = ganados + allProjects.filter(p => p.status === "perdido").length;
@@ -132,6 +135,7 @@ export const projectRouter = createRouter({
     return {
       totalPresupuestos,
       totalMonto,
+      ...costTracking,
       enviados,
       ganados,
       perdidos: allProjects.filter(p => p.status === "perdido").length,

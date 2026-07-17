@@ -14,6 +14,12 @@ describe('project CSV import', () => {
     });
   });
 
+  it('imports a persisted actual cost independently from the estimate', () => {
+    expect(parseProjectCsv('nombre;monto total;costo real\nProyecto;1.500,25;1.725,80')[0]).toMatchObject({
+      name: 'Proyecto', montoTotal: '1500.25', costoReal: '1725.80',
+    });
+  });
+
   it('rejects missing names and invalid catalog values', () => {
     expect(() => parseProjectCsv('cliente,tipo\nACME,industrial')).toThrow(/nombre/);
     expect(() => parseProjectCsv('nombre,tipo\nProyecto,espacial')).toThrow(/tipo inválido/);

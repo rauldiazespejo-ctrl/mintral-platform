@@ -19,7 +19,7 @@ describe("PostgreSQL migrations", () => {
 
     await database.exec(`
       INSERT INTO organizations (id, name, slug) VALUES (1, 'Test', 'test');
-      INSERT INTO projects (id, organization_id, name) VALUES (1, 1, 'Cascade test');
+      INSERT INTO projects (id, organization_id, name, monto_total, costo_real) VALUES (1, 1, 'Cascade test', 1000.00, 1125.50);
       INSERT INTO wbs_nodes (id, project_id, code, name) VALUES (1, 1, 'GENERAL', 'General');
       INSERT INTO budget_items (id, wbs_node_id, project_id, description) VALUES (1, 1, 1, 'Partida');
       INSERT INTO apu_resources (budget_item_id, type, description) VALUES (1, 'material', 'Acero');
@@ -29,6 +29,10 @@ describe("PostgreSQL migrations", () => {
       INSERT INTO cronograma_actividad_log (item_id, accion) VALUES (1, 'creo');
       INSERT INTO cronograma_alertas (item_id, tipo) VALUES (1, 'cambio_estado');
       INSERT INTO documents (organization_id, project_id, name, content) VALUES (1, 1, 'Pliego', 'Contenido');
+    `);
+    const [cost] = (await database.query<{ monto_total: string; costo_real: string }>("SELECT monto_total, costo_real FROM projects WHERE id = 1")).rows;
+    expect(cost).toMatchObject({ monto_total: "1000.00", costo_real: "1125.50" });
+    await database.exec(`
       DELETE FROM projects WHERE id = 1;
     `);
     for (const table of ["projects", "wbs_nodes", "budget_items", "apu_resources", "activities", "price_alerts", "cronograma_items", "cronograma_actividad_log", "cronograma_alertas", "documents"]) {
