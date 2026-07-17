@@ -239,5 +239,8 @@ export const documents = pgTable("documents", {
   name: varchar("name", { length: 255 }).notNull(),
   content: text("content").notNull(),
   status: varchar("status", { length: 30 }).default("stored").notNull(),
+  sourceType: varchar("source_type", { length: 100 }).default("text/plain").notNull(),
+  sourceSize: integer("source_size").default(0).notNull(),
+  pageCount: integer("page_count"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });

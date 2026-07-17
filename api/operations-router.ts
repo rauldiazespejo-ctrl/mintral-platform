@@ -4,6 +4,7 @@ import { z } from "zod";
 import { apuResources, budgetItems, documents, organizationParameters, wbsNodes } from "../db/schema";
 import { requireOrganizationProject } from "./lib/authorization";
 import { authedQuery, createRouter, estimatorProcedure, organizationAdminProcedure } from "./middleware";
+import { extractUploadedDocument, MAX_BASE64_CHARS } from "./lib/document-extractor";
 import { getDb } from "./queries/connection";
 
 export const budgetRouter = createRouter({
@@ -137,7 +138,27 @@ export const documentRouter = createRouter({
   }),
   create: estimatorProcedure.input(z.object({ projectId: z.number().int().positive().optional(), name: z.string().min(1).max(255), content: z.string().min(1).max(200_000) })).mutation(async ({ input, ctx }) => {
     if (input.projectId) await requireOrganizationProject(input.projectId, ctx.organizationId!);
-    const [document] = await getDb().insert(documents).values({ organizationId: ctx.organizationId!, ...input }).returning();
+    const [document] = await getDb().insert(documents).values({ organizationId: ctx.organizationId!, ...input, sourceSize: Buffer.byteLength(input.content, "utf8") }).returning();
+    return document;
+  }),
+  upload: estimatorProcedure.input(z.object({
+    projectId: z.number().int().positive().optional(),
+    fileName: z.string().trim().min(1).max(255),
+    mimeType: z.string().trim().min(1).max(100),
+    base64: z.string().max(MAX_BASE64_CHARS),
+  })).mutation(async ({ input, ctx }) => {
+    if (input.projectId) await requireOrganizationProject(input.projectId, ctx.organizationId!);
+    const extracted = await extractUploadedDocument(input);
+    const [document] = await getDb().insert(documents).values({
+      organizationId: ctx.organizationId!,
+      projectId: input.projectId,
+      name: input.fileName,
+      content: extracted.content,
+      status: "extracted",
+      sourceType: extracted.sourceType,
+      sourceSize: extracted.sourceSize,
+      pageCount: extracted.pageCount,
+    }).returning();
     return document;
   }),
   update: estimatorProcedure.input(z.object({ id: z.number().int().positive(), projectId: z.number().int().positive().nullable().optional(), name: z.string().min(1).max(255), content: z.string().min(1).max(200_000) })).mutation(async ({ input, ctx }) => {
@@ -145,6 +166,7 @@ export const documentRouter = createRouter({
     const [document] = await getDb().update(documents).set({
       name: input.name,
       content: input.content,
+      status: "edited",
       ...(input.projectId !== undefined ? { projectId: input.projectId } : {}),
     }).where(and(eq(documents.id, input.id), eq(documents.organizationId, ctx.organizationId!))).returning();
     if (!document) throw new TRPCError({ code: "NOT_FOUND" });

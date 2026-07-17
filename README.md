@@ -12,7 +12,7 @@ Plataforma multiempresa para gestionar proyectos y licitaciones mineras, presupu
 | Presupuesto | Crear, editar y eliminar partidas; totales calculados y persistidos |
 | APU | Crear, editar y eliminar recursos por partida; sugerencias IA sujetas a revisión humana |
 | Cronograma | Crear, editar, eliminar, filtrar y consultar historial; Gantt basado en fechas persistidas |
-| Documentos | Almacenamiento de contenido textual aislado por organización/proyecto |
+| Documentos | Texto y extracción validada de PDF/DOCX, aislados por organización/proyecto |
 | IA | Análisis de pliegos, sugerencia APU y predicción con respuesta estructurada validada |
 | Reportes | Exportación CSV y PDF paginado desde datos persistidos |
 | Operación | Migraciones PostgreSQL al arrancar, health checks, logs estructurados y cierre controlado |
@@ -123,7 +123,7 @@ La importación es atómica: si una fila no pasa la validación, no se inserta n
 
 ## Limitaciones explícitas
 
-- Documentos admite contenido textual; aún no procesa binarios PDF/DOCX ni almacenamiento de objetos.
+- Los documentos almacenan el texto extraído y metadatos; el binario original no se conserva en almacenamiento de objetos.
 - Reportes exporta CSV y PDF; XLSX y programación automática todavía no están implementados.
 - No hay una fuente real conectada para precios históricos.
 

@@ -28,10 +28,12 @@ describe("PostgreSQL migrations", () => {
       INSERT INTO cronograma_items (id, project_id, tipo_documento, nombre) VALUES (1, 1, 'calidad', 'Plan');
       INSERT INTO cronograma_actividad_log (item_id, accion) VALUES (1, 'creo');
       INSERT INTO cronograma_alertas (item_id, tipo) VALUES (1, 'cambio_estado');
-      INSERT INTO documents (organization_id, project_id, name, content) VALUES (1, 1, 'Pliego', 'Contenido');
+      INSERT INTO documents (organization_id, project_id, name, content, status, source_type, source_size, page_count) VALUES (1, 1, 'Pliego', 'Contenido', 'extracted', 'application/pdf', 2048, 3);
     `);
     const [cost] = (await database.query<{ monto_total: string; costo_real: string }>("SELECT monto_total, costo_real FROM projects WHERE id = 1")).rows;
     expect(cost).toMatchObject({ monto_total: "1000.00", costo_real: "1125.50" });
+    const [documentMetadata] = (await database.query<{ source_type: string; source_size: number; page_count: number }>("SELECT source_type, source_size, page_count FROM documents WHERE project_id = 1")).rows;
+    expect(documentMetadata).toMatchObject({ source_type: "application/pdf", source_size: 2048, page_count: 3 });
     await database.exec(`
       DELETE FROM projects WHERE id = 1;
     `);
