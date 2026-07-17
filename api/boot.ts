@@ -56,12 +56,12 @@ if (env.isProduction) {
       const { sql } = await import("drizzle-orm");
       // Check if already seeded
       const check = await db.execute(sql`SELECT COUNT(*) as c FROM information_schema.tables WHERE table_name = 'projects'`);
-      const hasTable = check.rows?.[0]?.c > 0 || check?.[0]?.c > 0;
+      const hasTable = (check as any).rows?.[0]?.c > 0 || (check as any)?.[0]?.c > 0;
       if (!hasTable) {
         return c.json({ success: false, error: "Tables not created yet" }, 503);
       }
       const existing = await db.execute(sql`SELECT COUNT(*) as c FROM projects`);
-      const count = existing.rows?.[0]?.c || existing?.[0]?.c || 0;
+      const count = (existing as any).rows?.[0]?.c || (existing as any)?.[0]?.c || 0;
       if (count > 0) {
         return c.json({ success: true, message: "Already seeded", projects: count });
       }
