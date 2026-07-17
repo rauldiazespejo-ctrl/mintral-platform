@@ -17,7 +17,7 @@ export function useAuth(options?: UseAuthOptions) {
   const utils = trpc.useUtils();
 
   const {
-    data: user,
+    data: session,
     isLoading,
     error,
     refetch,
@@ -36,23 +36,24 @@ export function useAuth(options?: UseAuthOptions) {
   const logout = useCallback(() => logoutMutation.mutate(), [logoutMutation]);
 
   useEffect(() => {
-    if (redirectOnUnauthenticated && !isLoading && !user) {
+    if (redirectOnUnauthenticated && !isLoading && !session?.user) {
       const currentPath = window.location.pathname;
       if (currentPath !== redirectPath) {
         navigate(redirectPath);
       }
     }
-  }, [redirectOnUnauthenticated, isLoading, user, navigate, redirectPath]);
+  }, [redirectOnUnauthenticated, isLoading, session, navigate, redirectPath]);
 
   return useMemo(
     () => ({
-      user: user ?? null,
-      isAuthenticated: !!user,
+      user: session?.user ?? null,
+      organization: session?.organization ?? null,
+      isAuthenticated: !!session?.user,
       isLoading: isLoading || logoutMutation.isPending,
       error,
       logout,
       refresh: refetch,
     }),
-    [user, isLoading, logoutMutation.isPending, error, logout, refetch],
+    [session, isLoading, logoutMutation.isPending, error, logout, refetch],
   );
 }

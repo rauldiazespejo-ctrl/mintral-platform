@@ -16,6 +16,25 @@ describe("PostgreSQL migrations", () => {
     const tables = await database.query<{ table_name: string }>("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'");
     const names = tables.rows.map((row) => row.table_name);
     expect(names).toEqual(expect.arrayContaining(["users", "organizations", "organization_members", "projects", "budget_items", "apu_resources", "cronograma_items", "documents", "organization_parameters"]));
+
+    await database.exec(`
+      INSERT INTO organizations (id, name, slug) VALUES (1, 'Test', 'test');
+      INSERT INTO projects (id, organization_id, name) VALUES (1, 1, 'Cascade test');
+      INSERT INTO wbs_nodes (id, project_id, code, name) VALUES (1, 1, 'GENERAL', 'General');
+      INSERT INTO budget_items (id, wbs_node_id, project_id, description) VALUES (1, 1, 1, 'Partida');
+      INSERT INTO apu_resources (budget_item_id, type, description) VALUES (1, 'material', 'Acero');
+      INSERT INTO activities (project_id, action) VALUES (1, 'created');
+      INSERT INTO price_alerts (project_id, resource_name) VALUES (1, 'Acero');
+      INSERT INTO cronograma_items (id, project_id, tipo_documento, nombre) VALUES (1, 1, 'calidad', 'Plan');
+      INSERT INTO cronograma_actividad_log (item_id, accion) VALUES (1, 'creo');
+      INSERT INTO cronograma_alertas (item_id, tipo) VALUES (1, 'cambio_estado');
+      INSERT INTO documents (organization_id, project_id, name, content) VALUES (1, 1, 'Pliego', 'Contenido');
+      DELETE FROM projects WHERE id = 1;
+    `);
+    for (const table of ["projects", "wbs_nodes", "budget_items", "apu_resources", "activities", "price_alerts", "cronograma_items", "cronograma_actividad_log", "cronograma_alertas", "documents"]) {
+      const count = await database.query<{ count: number }>(`SELECT COUNT(*)::int AS count FROM ${table}`);
+      expect(count.rows[0].count, table).toBe(0);
+    }
     await database.close();
   });
 });

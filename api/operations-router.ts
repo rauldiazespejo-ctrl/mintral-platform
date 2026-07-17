@@ -27,11 +27,33 @@ export const budgetRouter = createRouter({
       return item;
     });
   }),
+  update: estimatorProcedure.input(z.object({
+    id: z.number().int().positive(), projectId: z.number().int().positive(),
+    description: z.string().min(1).max(500), unit: z.string().min(1).max(50),
+    quantity: z.number().nonnegative(), unitPrice: z.number().nonnegative(),
+  })).mutation(async ({ input, ctx }) => {
+    await requireOrganizationProject(input.projectId, ctx.organizationId!);
+    const [item] = await getDb().update(budgetItems).set({
+      description: input.description,
+      unit: input.unit,
+      quantity: String(input.quantity),
+      unitPrice: String(input.unitPrice),
+      totalPrice: String(input.quantity * input.unitPrice),
+      updatedAt: new Date(),
+    }).where(and(eq(budgetItems.id, input.id), eq(budgetItems.projectId, input.projectId))).returning();
+    if (!item) throw new TRPCError({ code: "NOT_FOUND" });
+    return item;
+  }),
   delete: estimatorProcedure.input(z.object({ id: z.number().int().positive(), projectId: z.number().int().positive() })).mutation(async ({ input, ctx }) => {
     await requireOrganizationProject(input.projectId, ctx.organizationId!);
-    const [deleted] = await getDb().delete(budgetItems).where(and(eq(budgetItems.id, input.id), eq(budgetItems.projectId, input.projectId))).returning({ id: budgetItems.id });
-    if (!deleted) throw new TRPCError({ code: "NOT_FOUND" });
-    return { success: true };
+    return getDb().transaction(async (tx) => {
+      const [item] = await tx.select({ id: budgetItems.id }).from(budgetItems)
+        .where(and(eq(budgetItems.id, input.id), eq(budgetItems.projectId, input.projectId)));
+      if (!item) throw new TRPCError({ code: "NOT_FOUND" });
+      await tx.delete(apuResources).where(eq(apuResources.budgetItemId, input.id));
+      await tx.delete(budgetItems).where(eq(budgetItems.id, input.id));
+      return { success: true };
+    });
   }),
 });
 
@@ -56,6 +78,39 @@ export const apuRouter = createRouter({
     }).returning();
     return resource;
   }),
+  update: estimatorProcedure.input(z.object({
+    id: z.number().int().positive(), projectId: z.number().int().positive(), budgetItemId: z.number().int().positive(),
+    type: z.enum(["mano_obra", "material", "equipo", "subcontrato"]), description: z.string().min(1).max(255),
+    unit: z.string().min(1).max(50), quantity: z.number().nonnegative(), unitPrice: z.number().nonnegative(),
+  })).mutation(async ({ input, ctx }) => {
+    await requireOrganizationProject(input.projectId, ctx.organizationId!);
+    const [budget] = await getDb().select({ id: budgetItems.id }).from(budgetItems)
+      .where(and(eq(budgetItems.id, input.budgetItemId), eq(budgetItems.projectId, input.projectId)));
+    if (!budget) throw new TRPCError({ code: "NOT_FOUND" });
+    const [resource] = await getDb().update(apuResources).set({
+      type: input.type,
+      description: input.description,
+      unit: input.unit,
+      quantity: String(input.quantity),
+      unitPrice: String(input.unitPrice),
+      totalPrice: String(input.quantity * input.unitPrice),
+    }).where(and(eq(apuResources.id, input.id), eq(apuResources.budgetItemId, input.budgetItemId))).returning();
+    if (!resource) throw new TRPCError({ code: "NOT_FOUND" });
+    return resource;
+  }),
+  delete: estimatorProcedure.input(z.object({
+    id: z.number().int().positive(), projectId: z.number().int().positive(), budgetItemId: z.number().int().positive(),
+  })).mutation(async ({ input, ctx }) => {
+    await requireOrganizationProject(input.projectId, ctx.organizationId!);
+    const [budget] = await getDb().select({ id: budgetItems.id }).from(budgetItems)
+      .where(and(eq(budgetItems.id, input.budgetItemId), eq(budgetItems.projectId, input.projectId)));
+    if (!budget) throw new TRPCError({ code: "NOT_FOUND" });
+    const [deleted] = await getDb().delete(apuResources)
+      .where(and(eq(apuResources.id, input.id), eq(apuResources.budgetItemId, input.budgetItemId)))
+      .returning({ id: apuResources.id });
+    if (!deleted) throw new TRPCError({ code: "NOT_FOUND" });
+    return { success: true };
+  }),
 });
 
 export const parameterRouter = createRouter({
@@ -64,6 +119,13 @@ export const parameterRouter = createRouter({
     const [parameter] = await getDb().insert(organizationParameters).values({ organizationId: ctx.organizationId!, ...input })
       .onConflictDoUpdate({ target: [organizationParameters.organizationId, organizationParameters.key], set: { category: input.category, value: input.value, updatedAt: new Date() } }).returning();
     return parameter;
+  }),
+  delete: organizationAdminProcedure.input(z.object({ id: z.number().int().positive() })).mutation(async ({ input, ctx }) => {
+    const [deleted] = await getDb().delete(organizationParameters)
+      .where(and(eq(organizationParameters.id, input.id), eq(organizationParameters.organizationId, ctx.organizationId!)))
+      .returning({ id: organizationParameters.id });
+    if (!deleted) throw new TRPCError({ code: "NOT_FOUND" });
+    return { success: true };
   }),
 });
 
@@ -76,6 +138,16 @@ export const documentRouter = createRouter({
   create: estimatorProcedure.input(z.object({ projectId: z.number().int().positive().optional(), name: z.string().min(1).max(255), content: z.string().min(1).max(200_000) })).mutation(async ({ input, ctx }) => {
     if (input.projectId) await requireOrganizationProject(input.projectId, ctx.organizationId!);
     const [document] = await getDb().insert(documents).values({ organizationId: ctx.organizationId!, ...input }).returning();
+    return document;
+  }),
+  update: estimatorProcedure.input(z.object({ id: z.number().int().positive(), projectId: z.number().int().positive().nullable().optional(), name: z.string().min(1).max(255), content: z.string().min(1).max(200_000) })).mutation(async ({ input, ctx }) => {
+    if (input.projectId) await requireOrganizationProject(input.projectId, ctx.organizationId!);
+    const [document] = await getDb().update(documents).set({
+      name: input.name,
+      content: input.content,
+      ...(input.projectId !== undefined ? { projectId: input.projectId } : {}),
+    }).where(and(eq(documents.id, input.id), eq(documents.organizationId, ctx.organizationId!))).returning();
+    if (!document) throw new TRPCError({ code: "NOT_FOUND" });
     return document;
   }),
   delete: estimatorProcedure.input(z.object({ id: z.number().int().positive() })).mutation(async ({ input, ctx }) => {

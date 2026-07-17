@@ -1,233 +1,129 @@
-# Mintral — Plataforma SaaS para Estimacion y Licitacion de Obras Mineras
+# Mintral Platform
 
-Sistema integral para la gestion de licitaciones, presupuestos y estimacion de costos en la industria minera chilena. Incluye modulos de IA (Parse, APU, Memoria, Predict) para acelerar la preparacion de ofertas tecnicas.
+Plataforma multiempresa para gestionar proyectos y licitaciones mineras, presupuestos, APU, cronogramas documentales, parámetros, documentos de contexto y operaciones asistidas por IA.
 
----
+## Estado funcional
 
-## Tecnologias
+| Módulo | Capacidades actuales |
+|---|---|
+| Autenticación | OAuth Kimi, sesión JWT en cookie `httpOnly`, estado OAuth de un solo uso |
+| Organizaciones | Aislamiento por organización y roles `owner`, `admin`, `estimator`, `reviewer`, `viewer` |
+| Proyectos | Crear, editar, archivar, restaurar, eliminar e importar hasta 500 filas CSV por transacción |
+| Presupuesto | Crear, editar y eliminar partidas; totales calculados y persistidos |
+| APU | Crear, editar y eliminar recursos por partida; sugerencias IA sujetas a revisión humana |
+| Cronograma | Crear, editar, eliminar, filtrar y consultar historial; Gantt basado en fechas persistidas |
+| Documentos | Almacenamiento de contenido textual aislado por organización/proyecto |
+| IA | Análisis de pliegos, sugerencia APU y predicción con respuesta estructurada validada |
+| Reportes | Exportación CSV de presupuesto con datos persistidos |
+| Operación | Migraciones PostgreSQL al arrancar, health checks, logs estructurados y cierre controlado |
 
-| Capa | Tecnologia | Version |
-|------|-----------|---------|
-| Frontend | React + TypeScript + Vite | 19 + 5.6 + 7.2 |
-| UI | Tailwind CSS + shadcn/ui (Radix UI) | 3.4.19 |
-| Backend | Hono + tRPC + Drizzle ORM | 4.x + 11.x + 0.30 |
-| Base de Datos | PostgreSQL | 16 |
-| IA | OpenAI GPT-4o-mini | API |
-| Testing | Vitest + @testing-library/react | 1.x |
-| Logging | Pino | 9.x |
-| Seguridad | JWT (jose) + Rate Limiting + Helmet-like headers |
-| DevOps | Docker + Docker Compose + GitHub Actions |
-
----
+Las funciones IA no usan respuestas ficticias: si `OPENAI_API_KEY` no está configurada o el proveedor devuelve una estructura inválida, la operación falla explícitamente. La búsqueda histórica también informa `SERVICE_UNAVAILABLE` hasta conectar una fuente real.
 
 ## Requisitos
 
-- **Node.js** >= 20.0.0
-- **PostgreSQL** >= 16
-- **Docker** >= 24.0 (opcional)
-- **OpenAI API Key** (opcional, funciona con datos mock)
+- Node.js 20 o superior
+- PostgreSQL 16 o superior
+- Credenciales OAuth Kimi
+- `OPENAI_API_KEY` para las funciones IA
+- Docker 24 o superior si se usa el despliegue en contenedores
 
----
-
-## Instalacion
-
-### 1. Clonar el repositorio
+## Configuración local
 
 ```bash
-git clone <url-del-repo>
-cd mintral
-```
-
-### 2. Instalar dependencias
-
-```bash
-npm install
-```
-
-### 3. Configurar variables de entorno
-
-```bash
+git clone https://github.com/rauldiazespejo-ctrl/mintral-platform.git
+cd mintral-platform
+npm ci
 cp .env.example .env
-# Editar .env con tus credenciales
-```
-
-| Variable | Descripcion | Ejemplo |
-|----------|-------------|---------|
-| `DATABASE_URL` | URL de conexión PostgreSQL | `postgres://user:pass@localhost:5432/mintral` |
-| `SESSION_SECRET` | Secreto aleatorio de 32+ caracteres para sesiones | generado con `openssl rand -base64 48` |
-| `KIMI_CLIENT_SECRET` | Secreto OAuth de Kimi, solo backend | valor del proveedor |
-| `OAUTH_REDIRECT_URI` | Callback OAuth registrado | `http://localhost:3000/api/oauth/callback` |
-| `OPENAI_API_KEY` | API Key de OpenAI (opcional) | `sk-...` |
-| `LOG_LEVEL` | Nivel de logging | `info` |
-| `NODE_ENV` | Ambiente | `development` |
-| `CORS_ORIGIN` | Origenes permitidos para CORS | `http://localhost:5173` |
-
-### 4. Crear base de datos
-
-```bash
-npm run db:push
-```
-
-### 5. Ejecutar tests
-
-```bash
-npm run test:coverage
-```
-
-### 6. Iniciar en desarrollo
-
-```bash
+npm run db:migrate
 npm run dev
 ```
 
-La aplicacion estara disponible en http://localhost:3000
+La aplicación de desarrollo escucha en `http://localhost:3000`.
 
-### 7. Construir para produccion
+Variables principales:
+
+| Variable | Uso |
+|---|---|
+| `DATABASE_URL` | Conexión PostgreSQL |
+| `APP_ID` | Identificador de la aplicación OAuth |
+| `KIMI_CLIENT_SECRET` | Secreto OAuth, sólo servidor |
+| `KIMI_AUTH_URL` | Endpoint de autorización Kimi |
+| `KIMI_OPEN_URL` | Endpoint de plataforma Kimi |
+| `OAUTH_REDIRECT_URI` | Callback registrado en el proveedor |
+| `SESSION_SECRET` | Secreto independiente de al menos 32 caracteres |
+| `CORS_ORIGIN` | Lista de orígenes permitidos separada por comas |
+| `OPENAI_API_KEY` | Proveedor para las funciones IA |
+
+En producción, las URLs OAuth y el callback deben usar HTTPS, `CORS_ORIGIN` no admite `*` y no existen secretos predeterminados.
+
+## Calidad y verificación
 
 ```bash
+npm run check
+npm run lint -- --max-warnings=0
+npm test
+npm run test:integration
+npm run test:coverage
 npm run build
-npm start
+npm audit --omit=dev
 ```
 
----
+`test:integration` crea PostgreSQL embebido desde cero, aplica todas las migraciones y comprueba el borrado en cascada de un proyecto con WBS, presupuesto, APU, cronograma, documentos, alertas y actividades.
+
+## Base de datos
+
+```bash
+# Generar una migración después de modificar db/schema.ts
+DATABASE_URL=postgres://... npm run db:generate
+
+# Aplicar migraciones pendientes
+npm run db:migrate
+```
+
+Producción aplica `db/migrations-v2` antes de abrir el servidor. Si una migración o la conexión falla, el proceso termina y no sirve tráfico con un esquema incompleto.
 
 ## Docker
 
-```bash
-# Construir e iniciar con Docker Compose
-make docker-up
-
-# O manualmente:
-docker-compose up -d
-
-# Verificar health check
-curl http://localhost:3000/health
-```
-
-Servicios levantados:
-- **App:** http://localhost:3000
-- **PostgreSQL:** disponible solo en la red interna de Docker
-- **Nginx:** http://localhost:80
-
----
-
-## Testing
+Configure las variables requeridas y ejecute:
 
 ```bash
-# Ejecutar todos los tests
-npm run test
-
-# Con cobertura y umbrales
-npm run test:coverage
-
-# Con cobertura (reporte HTML en coverage/index.html)
-npm run test:coverage
-
-# En modo watch
-make test-watch
+docker compose up --build -d
+curl --fail http://localhost/health
+curl --fail http://localhost/ready
 ```
 
-### Cobertura objetivo (estandar v3.0)
+PostgreSQL sólo se expone a la red interna de Compose. Nginx publica el puerto 80 y la aplicación mantiene su health check en el puerto 3000.
 
-| Metrica | Minimo | Actual |
-|---------|--------|--------|
-| Lineas | 70% | ~60% |
-| Branches | 60% | ~65% |
-| Funciones | 80% | ~40% |
+## Seguridad
 
-> **Nota:** Los tests se crearon en la revision v1.0.1. Ejecute `npm run test` para ver la cobertura actual.
+- Sesiones con emisor, audiencia, identificador de cliente y expiración de ocho horas.
+- CORS por lista exacta, CSP restrictiva, HSTS y protección contra framing.
+- Límite general de 100 solicitudes/minuto y 10 solicitudes IA/minuto.
+- Validación Zod de entradas y respuestas estructuradas del proveedor IA.
+- Consultas y mutaciones filtradas por organización para prevenir acceso cruzado.
+- Eliminaciones destructivas restringidas a `owner` y `admin`.
+- Seed HTTP deshabilitado en producción; sólo puede activarse expresamente en desarrollo.
 
----
+## Importación CSV de proyectos
 
-## API Endpoints
+La primera fila debe incluir `nombre` (también se acepta `name` o `proyecto`). Se admiten separadores coma o punto y coma, campos entre comillas y los encabezados opcionales `cliente`, `descripcion`, `tipo`, `estado`, `region`, `comuna`, `altitud`, `distanciaSantiago`, `turno`, `montoTotal`, `fechaInicio` y `fechaLimite`.
 
-### Health Checks
+La importación es atómica: si una fila no pasa la validación, no se inserta ninguna.
 
-| Metodo | Endpoint | Descripcion |
-|--------|----------|-------------|
-| GET | `/health` | Liveness probe |
-| GET | `/ready` | Readiness probe (incluye DB) |
-| GET | `/live` | Liveness check simple |
-| GET | `/health/detailed` | Health con metricas de memoria |
+## Health checks
 
-### Endpoints tRPC (via `/api/trpc/`)
+| Ruta | Propósito |
+|---|---|
+| `/live` | Proceso en ejecución |
+| `/health` | Estado básico |
+| `/ready` | Disponibilidad de PostgreSQL |
+| `/health/detailed` | Memoria, proceso y base de datos |
 
-| Procedimiento | Tipo | Descripcion |
-|---------------|------|-------------|
-| `ai.parseDocument` | mutation | Analizar documento de licitacion (RAG) |
-| `ai.generateAPU` | mutation | Generar APU con IA |
-| `ai.searchHistoricalPrices` | query | Buscar precios historicos con filtros |
-| `ai.predictCost` | mutation | Prediccion de costos Monte Carlo |
-| `ai.getStats` | query | Estadisticas del sistema IA |
-| `project.list` | query | Listar proyectos (paginado) |
-| `project.create` | mutation | Crear proyecto |
-| `project.getById` | query | Obtener proyecto por ID |
-| `budget.list` | query | Listar items de presupuesto (paginado) |
-| `cronograma.list` | query | Listar items de cronograma (paginado) |
+## Limitaciones explícitas
 
-### Seguridad
+- Documentos admite contenido textual; aún no procesa binarios PDF/DOCX ni almacenamiento de objetos.
+- Reportes exporta CSV; PDF y XLSX todavía no están implementados.
+- No hay una fuente real conectada para precios históricos.
+- El dashboard muestra montos registrados; el esquema aún no almacena costo real ejecutado para compararlo con el estimado.
 
-- Rate limiting: 100 req/min general, 10 req/min endpoints IA
-- Headers de seguridad: X-Content-Type-Options, X-Frame-Options, CSP, HSTS
-- Correlation IDs para trazabilidad
-- JWT con expiracion y cookies httpOnly
-- El inicio OAuth se realiza en `/api/oauth/start`; el servidor genera y valida un `state` de un solo uso.
-- Los proyectos y registros relacionados se filtran por el `unionId` autenticado para prevenir IDOR.
-- El seed HTTP solo puede habilitarse expresamente en desarrollo con `ENABLE_DEV_SEED=true`; producción usa migraciones.
-
----
-
-## Estructura del Proyecto
-
-```
-mintral/
-├── api/                          # Backend (Hono + tRPC)
-│   ├── __tests__/               # Tests de backend
-│   ├── lib/                     # Utilidades
-│   │   ├── logger.ts           # Pino (logging estructurado)
-│   │   ├── security.ts         # Rate limiting, CORS, headers
-│   │   ├── openai.ts           # Cliente OpenAI
-│   │   └── env.ts              # Variables de entorno
-│   ├── queries/                 # DB queries
-│   │   ├── connection.ts       # Conexion Drizzle ORM
-│   │   └── soft-delete.ts      # Helpers de soft delete
-│   ├── routes/
-│   │   └── health.ts           # Health checks
-│   ├── ai-router.ts            # Router IA (Parse, APU, Memory, Predict)
-│   ├── project-router.ts       # Router de proyectos
-│   ├── budget-router.ts        # Router de presupuestos
-│   ├── cronograma-router.ts   # Router de cronograma
-│   ├── auth-router.ts          # Router de autenticacion
-│   ├── middleware.ts           # Auth, RBAC
-│   └── router.ts               # Router raiz tRPC
-├── db/                          # Schema y migraciones (Drizzle ORM)
-│   ├── schema.ts               # Definicion de tablas con soft delete
-│   ├── seed.ts                 # Seed data
-│   └── seed-cronograma.ts      # Seed de cronograma
-├── contracts/                   # Tipos compartidos (frontend <-> backend)
-├── src/                         # Frontend (React + TypeScript)
-│   ├── __tests__/              # Tests de frontend
-│   ├── pages/                  # Paginas (Dashboard, AI, etc.)
-│   ├── components/             # Componentes compartidos
-│   ├── hooks/                  # Custom hooks
-│   ├── providers/              # tRPC provider
-│   └── main.tsx                # Entry point React
-├── Dockerfile                   # Build multi-stage
-├── docker-compose.yml           # App + PostgreSQL + Nginx
-├── Makefile                     # Comandos de conveniencia
-├── .github/workflows/ci.yml    # Pipeline CI/CD
-└── README.md                    # Este archivo
-```
-
----
-
-## Autor
-
-**Area:** Ingenieria de Software — Plataforma Mintral  
-**Fecha:** 2026-07-01
-
----
-
-## Changelog
-
-Ver [CHANGELOG.md](./CHANGELOG.md)
+Consulta [CHANGELOG.md](./CHANGELOG.md) para el historial de versiones.

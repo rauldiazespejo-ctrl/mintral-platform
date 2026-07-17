@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo } from 'react'
+import { useState, useMemo } from 'react'
 import { Link } from 'react-router'
 import { motion } from 'framer-motion'
 import { useAuth } from '@/hooks/useAuth'
@@ -29,10 +29,10 @@ import {
   Cell,
   BarChart,
   Bar,
-  Legend,
 } from 'recharts'
 import { useCountUp, useInView } from '@/hooks/useCountUp'
 import { cn } from '@/lib/utils'
+import { toast } from 'sonner'
 
 /* ─── easing ─── */
 const enterEase = [0.16, 1, 0.3, 1] as [number, number, number, number]
@@ -58,41 +58,6 @@ function FadeIn({
     </motion.div>
   )
 }
-
-/* ═══════════════════════════════════════════════════════════
-MOCK DATA (for charts without dedicated endpoints)
-════════════════════════════════════════════════════════════ */
-
-const budgetEvolutionData = [
-  { month: 'Ene', enviados: 3200, ganados: 1800 },
-  { month: 'Feb', enviados: 4100, ganados: 2400 },
-  { month: 'Mar', enviados: 3800, ganados: 2100 },
-  { month: 'Abr', enviados: 5200, ganados: 3100 },
-  { month: 'May', enviados: 4900, ganados: 2800 },
-  { month: 'Jun', enviados: 6100, ganados: 3900 },
-  { month: 'Jul', enviados: 5800, ganados: 3600 },
-  { month: 'Ago', enviados: 7200, ganados: 4500 },
-  { month: 'Sep', enviados: 6900, ganados: 4200 },
-  { month: 'Oct', enviados: 8100, ganados: 5100 },
-  { month: 'Nov', enviados: 8600, ganados: 5400 },
-  { month: 'Dic', enviados: 12450, ganados: 7800 },
-]
-
-const budgetTypeData = [
-  { name: 'Minería Superficie', value: 42, color: '#d4a373' },
-  { name: 'Minería Subterránea', value: 31, color: '#3b82f6' },
-  { name: 'Industrial', value: 18, color: '#10b981' },
-  { name: 'Infraestructura', value: 9, color: '#8b5cf6' },
-]
-
-const estVsRealData = [
-  { proyecto: 'Chuqui Fase IV', estimado: 4200, real: 3890 },
-  { proyecto: 'Escondida NM', estimado: 5100, real: 5480 },
-  { proyecto: 'Los Pelambres', estimado: 2800, real: 2650 },
-  { proyecto: 'El Teniente', estimado: 3900, real: 4210 },
-  { proyecto: 'Andacollo', estimado: 1500, real: 1380 },
-  { proyecto: 'Candelaria', estimado: 6200, real: 6010 },
-]
 
 /* ═══════════════════════════════════════════════════════════
 STATUS MAPPING (DB → Display)
@@ -124,7 +89,7 @@ function formatCLP(amount: number): string {
 
 function parseMonto(montoTotal: string | null | undefined): number {
   if (!montoTotal) return 0
-  return parseFloat(montoTotal.replace(/\./g, '')) || 0
+  return Number(montoTotal) || 0
 }
 
 function getStatusBadgeClass(status: string) {
@@ -244,7 +209,7 @@ MAIN PAGE
 ════════════════════════════════════════════════════════════ */
 
 export default function Home() {
-  const [timeRange, setTimeRange] = useState<'3M' | '6M' | '12M' | 'TODO'>('12M')
+  const [timeRange, setTimeRange] = useState<'3M' | '6M' | '12M' | 'ALL'>('12M')
   const [alertFilter, setAlertFilter] = useState<'Todas' | 'Críticas' | 'Advertencias'>('Todas')
   const { ref: kpiRef, isInView } = useInView()
   const { user } = useAuth()
@@ -262,6 +227,8 @@ export default function Home() {
   const { data: activities } = trpc.activities.list.useQuery(undefined, {
     staleTime: 1000 * 60 * 2,
   })
+  const resolveAlert = trpc.alerts.resolve.useMutation()
+  const utils = trpc.useUtils()
   const userName = user?.name || 'Usuario'
   const currentDate = useMemo(
     () => new Date().toLocaleDateString('es-CL', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }),
@@ -325,6 +292,45 @@ export default function Home() {
     return projects.length
   }, [projects])
 
+  const budgetTypeData = useMemo(() => {
+    const colors = { superficie: '#d4a373', subterranea: '#3b82f6', industrial: '#10b981', obra_civil: '#8b5cf6' }
+    return Object.entries(TYPE_MAP).map(([type, name]) => ({
+      name,
+      value: (projects ?? []).filter((project) => project.type === type).length,
+      color: colors[type as keyof typeof colors],
+    })).filter((item) => item.value > 0)
+  }, [projects])
+
+  const budgetEvolutionData = useMemo(() => {
+    const now = new Date()
+    now.setDate(1); now.setHours(0, 0, 0, 0)
+    let count = timeRange === '3M' ? 3 : timeRange === '6M' ? 6 : 12
+    if (timeRange === 'ALL' && projects?.length) {
+      const earliest = new Date(Math.min(...projects.map((project) => new Date(project.createdAt).getTime())))
+      count = Math.max(1, (now.getFullYear() - earliest.getFullYear()) * 12 + now.getMonth() - earliest.getMonth() + 1)
+    }
+    return Array.from({ length: count }, (_, index) => {
+      const month = new Date(now.getFullYear(), now.getMonth() - count + index + 1, 1)
+      const inMonth = (projects ?? []).filter((project) => {
+        const created = new Date(project.createdAt)
+        return created.getFullYear() === month.getFullYear() && created.getMonth() === month.getMonth()
+      })
+      const amount = (statuses: string[]) => inMonth.filter((project) => statuses.includes(project.status))
+        .reduce((sum, project) => sum + parseMonto(project.montoTotal), 0) / 1_000_000
+      return {
+        month: month.toLocaleDateString('es-CL', { month: 'short', year: '2-digit' }),
+        enviados: amount(['enviado', 'ganado']),
+        ganados: amount(['ganado']),
+      }
+    })
+  }, [projects, timeRange])
+
+  const projectAmountData = useMemo(() => (projects ?? [])
+    .filter((project) => parseMonto(project.montoTotal) > 0)
+    .sort((left, right) => parseMonto(right.montoTotal) - parseMonto(left.montoTotal))
+    .slice(0, 8)
+    .map((project) => ({ proyecto: project.name, monto: parseMonto(project.montoTotal) / 1_000_000 })), [projects])
+
   /* ─── Active Projects (for table, only non-archived) ─── */
   const activeProjectsData = useMemo(() => {
     if (!projects) return []
@@ -368,16 +374,6 @@ export default function Home() {
     }))
   }, [alerts])
 
-  const getFilteredEvolutionData = useCallback(() => {
-    switch (timeRange) {
-      case '3M': return budgetEvolutionData.slice(-3)
-      case '6M': return budgetEvolutionData.slice(-6)
-      case '12M': return budgetEvolutionData
-      case 'TODO': return budgetEvolutionData
-      default: return budgetEvolutionData
-    }
-  }, [timeRange])
-
   return (
     <div className="space-y-4 md:space-y-6">
       {/* ─── Section 1: Hero Banner ─── */}
@@ -402,7 +398,7 @@ export default function Home() {
                 {currentDate.charAt(0).toUpperCase() + currentDate.slice(1)}
               </p>
               <p className="text-body-sm text-[#a1a1a1] mt-1">
-                Tienes {stats?.totalPresupuestos ?? 0} presupuestos activos y {stats?.enRevision ?? 0} en revisión.
+                Tienes {stats?.totalPresupuestos ?? 0} proyectos registrados y {stats?.enRevision ?? 0} en revisión.
               </p>
             </div>
             <div className="flex flex-wrap gap-3">
@@ -438,27 +434,13 @@ export default function Home() {
           icon={FileSpreadsheet}
           iconBg="bg-[#d4a373]/15"
           iconColor="text-[#d4a373]"
-          label="Presupuestos Activos"
+          label="Proyectos registrados"
           displayValue={budgetCount}
-          trend="+3 este mes"
-          trendColor="text-success"
+          trend={`${stats?.enRevision ?? 0} en revisión`}
+          trendColor="text-[#a1a1a1]"
+          trendIcon={FileSpreadsheet}
           delay={0}
-        >
-          {/* Mini sparkline */}
-          <div className="h-8 mt-2">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={[{ v: 18 }, { v: 20 }, { v: 19 }, { v: 21 }, { v: 22 }, { v: 24 }, { v: stats?.totalPresupuestos || 24 }]}>
-                <defs>
-                  <linearGradient id="sparkAmber" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#d4a373" stopOpacity={0.3} />
-                    <stop offset="100%" stopColor="#d4a373" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <Area type="monotone" dataKey="v" stroke="#d4a373" strokeWidth={1.5} fill="url(#sparkAmber)" />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        </KPICard>
+        />
 
         <KPICard
           icon={Banknote}
@@ -466,25 +448,11 @@ export default function Home() {
           iconColor="text-[#d4a373]"
           label="Monto en Licitaciones"
           displayValue={bidAmount}
-          trend="+18% vs mes anterior"
-          trendColor="text-success"
+          trend={`${stats?.enviados ?? 0} proyectos enviados`}
+          trendColor="text-[#a1a1a1]"
+          trendIcon={Banknote}
           delay={0.05}
-        >
-          <div className="h-8 mt-2">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={[{ v: 8200 }, { v: 9100 }, { v: 10500 }, { v: 9800 }, { v: 11200 }, { v: 12450 }]}
-              >
-                <defs>
-                  <linearGradient id="sparkAmber2" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#d4a373" stopOpacity={0.3} />
-                    <stop offset="100%" stopColor="#d4a373" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <Area type="monotone" dataKey="v" stroke="#d4a373" strokeWidth={1.5} fill="url(#sparkAmber2)" />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        </KPICard>
+        />
 
         <KPICard
           icon={Target}
@@ -492,14 +460,15 @@ export default function Home() {
           iconColor="text-chart-blue"
           label="Tasa de Ganancia"
           displayValue={winRate}
-          trend="+2.1% vs año pasado"
-          trendColor="text-success"
+          trend={`${stats?.ganados ?? 0} proyectos ganados`}
+          trendColor="text-[#a1a1a1]"
+          trendIcon={Target}
           delay={0.1}
         >
           <div className="w-full h-1 bg-[#111111] rounded-full mt-3 overflow-hidden">
             <motion.div
               initial={{ width: 0 }}
-              animate={{ width: `${stats?.tasaGanancia ?? 34.2}%` }}
+              animate={{ width: `${stats?.tasaGanancia ?? 0}%` }}
               transition={{ duration: 1, delay: 0.3, ease: enterEase }}
               className="h-full rounded-full"
               style={{ background: 'linear-gradient(90deg, #3b82f6, #d4a373)' }}
@@ -513,7 +482,7 @@ export default function Home() {
           iconColor="text-chart-red"
           label="Alertas Activas"
           displayValue={alertCount}
-          trend="2 requieren atención"
+          trend={`${alerts?.filter((alert) => alert.severity === 'alta').length ?? 0} críticas`}
           trendColor="text-warning"
           trendIcon={AlertTriangle}
           delay={0.15}
@@ -537,10 +506,10 @@ export default function Home() {
             <div className="flex items-center justify-between mb-6">
               <div>
                 <h2 className="text-h2 text-[#ededed]">Evolución de Presupuestos</h2>
-                <p className="text-caption text-[#666666] mt-1">Últimos 12 meses</p>
+                <p className="text-caption text-[#666666] mt-1">Montos por mes de creación y estado actual</p>
               </div>
               <div className="flex items-center gap-1 bg-[#0a0a0a] rounded-lg p-1">
-                {(['3M', '6M', '12M', 'TODO'] as const).map((range) => (
+                {(['3M', '6M', '12M', 'ALL'] as const).map((range) => (
                   <button
                     key={range}
                     onClick={() => setTimeRange(range)}
@@ -551,14 +520,14 @@ export default function Home() {
                         : 'text-[#a1a1a1] hover:text-[#ededed] hover:bg-[#171717]'
                     )}
                   >
-                    {range}
+                    {range === 'ALL' ? 'TODO' : range}
                   </button>
                 ))}
               </div>
             </div>
             <div className="h-[280px]">
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={getFilteredEvolutionData()} margin={{ top: 5, right: 10, left: -10, bottom: 0 }}>
+                <AreaChart data={budgetEvolutionData} margin={{ top: 5, right: 10, left: -10, bottom: 0 }}>
                   <defs>
                     <linearGradient id="areaAmber" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="0%" stopColor="#d4a373" stopOpacity={0.15} />
@@ -575,7 +544,7 @@ export default function Home() {
                     tick={{ fontSize: 12, fill: '#5a6d8a' }}
                     axisLine={false}
                     tickLine={false}
-                    tickFormatter={(v) => `${(v / 1000).toFixed(0)}M`}
+                    tickFormatter={(v) => `${Number(v).toLocaleString('es-CL')}M`}
                   />
                   <Tooltip content={<CustomTooltip />} />
                   <Area
@@ -652,7 +621,7 @@ export default function Home() {
                     <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: item.color }} />
                     <span className="text-body-sm text-[#a1a1a1]">{item.name}</span>
                   </div>
-                  <span className="text-body-sm font-mono text-[#ededed]">{item.value}%</span>
+                  <span className="text-body-sm font-mono text-[#ededed]">{item.value} ({totalProjects ? Math.round((item.value / totalProjects) * 100) : 0}%)</span>
                 </div>
               ))}
             </div>
@@ -662,39 +631,32 @@ export default function Home() {
 
       {/* ─── Section 5+6: Est vs Real + Project Status ─── */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 md:gap-6">
-        {/* Est. vs Real */}
+        {/* Persisted project amounts */}
         <FadeIn delay={0.1} className="xl:col-span-8">
           <div className="dashboard-card">
             <div className="flex items-center justify-between mb-6">
               <div>
-                <h2 className="text-h2 text-[#ededed]">Costos Estimados vs Reales</h2>
-                <p className="text-caption text-[#666666] mt-1">Proyectos finalizados últimos 6 meses</p>
+                <h2 className="text-h2 text-[#ededed]">Montos por Proyecto</h2>
+                <p className="text-caption text-[#666666] mt-1">Ocho mayores montos totales persistidos</p>
               </div>
-              <button className="flex items-center gap-2 bg-[#0a0a0a] border-[#1f1f1f] px-3 py-1.5 rounded-lg text-body-sm text-[#a1a1a1] hover:bg-[#171717] transition-colors">
+              <Link to="/proyectos" className="flex items-center gap-2 bg-[#0a0a0a] border-[#1f1f1f] px-3 py-1.5 rounded-lg text-body-sm text-[#a1a1a1] hover:bg-[#171717] transition-colors">
                 Todos los proyectos
                 <ChevronRight className="w-4 h-4" />
-              </button>
+              </Link>
             </div>
             <div className="h-[260px]">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={estVsRealData} margin={{ top: 5, right: 10, left: -10, bottom: 0 }} barGap={4}>
+                <BarChart data={projectAmountData} margin={{ top: 5, right: 10, left: -10, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="4 4" stroke="#171717" vertical={false} />
                   <XAxis dataKey="proyecto" tick={{ fontSize: 11, fill: '#5a6d8a' }} axisLine={false} tickLine={false} />
                   <YAxis
                     tick={{ fontSize: 12, fill: '#5a6d8a' }}
                     axisLine={false}
                     tickLine={false}
-                    tickFormatter={(v) => `${(v / 1000).toFixed(0)}M`}
+                    tickFormatter={(v) => `${Number(v).toLocaleString('es-CL')}M`}
                   />
                   <Tooltip content={<CustomTooltip />} />
-                  <Legend
-                    verticalAlign="bottom"
-                    iconType="circle"
-                    iconSize={8}
-                    formatter={(value: string) => <span className="text-caption text-[#a1a1a1] ml-1">{value}</span>}
-                  />
-                  <Bar dataKey="estimado" name="Estimado" fill="#2d3d66" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="real" name="Real" fill="#d4a373" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="monto" name="Monto total" fill="#d4a373" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -770,9 +732,6 @@ export default function Home() {
                   </button>
                 ))}
               </div>
-              <button className="text-caption text-[#d4a373] hover:text-[#d4a373]-light flex items-center gap-1 transition-colors">
-                Ver todas <ArrowRight className="w-3.5 h-3.5" />
-              </button>
             </div>
           </div>
 
@@ -805,8 +764,8 @@ export default function Home() {
                     <ArrowRight className="w-3 h-3 text-[#666666]" />
                     <span className="font-mono text-caption text-error font-medium">{alert.currentPrice}</span>
                   </div>
-                  <button className="text-caption text-[#d4a373] hover:text-[#d4a373]-light flex items-center gap-1 transition-colors">
-                    Ver detalle <ArrowRight className="w-3 h-3" />
+                  <button disabled={resolveAlert.isPending} onClick={async () => { try { await resolveAlert.mutateAsync({ id: alert.id }); await utils.alerts.list.invalidate(); toast.success('Alerta resuelta'); } catch (error) { toast.error(error instanceof Error ? error.message : 'No fue posible resolver la alerta'); } }} className="text-caption text-[#d4a373] hover:text-[#d4a373]-light disabled:opacity-50 flex items-center gap-1 transition-colors">
+                    Marcar resuelta <ArrowRight className="w-3 h-3" />
                   </button>
                 </motion.div>
               )
@@ -857,7 +816,7 @@ export default function Home() {
                       initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ duration: 0.2, delay: i * 0.04, ease: enterEase }}
-                      className="border-b border-[#1f1f1f] last:border-0 hover:bg-[#171717] transition-colors cursor-pointer group"
+                      className="border-b border-[#1f1f1f] last:border-0 hover:bg-[#171717] transition-colors group"
                     >
                       <td className="px-4 py-3">
                         <div>
@@ -896,9 +855,6 @@ export default function Home() {
           <div className="dashboard-card">
             <div className="flex items-center justify-between mb-5">
               <h2 className="text-h2 text-[#ededed]">Actividad Reciente</h2>
-              <button className="text-caption text-[#d4a373] hover:text-[#d4a373]-light flex items-center gap-1 transition-colors">
-                Ver todo <ArrowRight className="w-3.5 h-3.5" />
-              </button>
             </div>
             <div className="space-y-0">
               {activityData.map((item, i) => (

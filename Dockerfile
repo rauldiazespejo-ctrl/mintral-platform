@@ -18,6 +18,7 @@ WORKDIR /app
 ENV NODE_ENV=production
 
 COPY --from=builder /app/dist ./dist
+COPY --from=builder /app/db/migrations-v2 ./db/migrations-v2
 COPY --from=builder /app/package*.json ./
 
 RUN npm ci --omit=dev && npm cache clean --force

@@ -115,18 +115,14 @@ export default app;
 
 if (env.isProduction) {
   const { serve } = await import("@hono/node-server");
+  const { migrate } = await import("drizzle-orm/postgres-js/migrator");
+  const { getDb } = await import("./queries/connection");
   const { serveStaticFiles } = await import("./lib/vite");
   serveStaticFiles(app);
 
-  // Auto-create tables on first start
-  try {
-    const { getDb } = await import("./queries/connection");
-    const db = getDb();
-    await db.execute(await import("drizzle-orm").then(m => m.sql`SELECT 1`));
-    console.log("[db] Connection OK");
-  } catch (e) {
-    console.log("[db] Connection failed:", e instanceof Error ? e.message : String(e));
-  }
+  const migrationsFolder = process.env.MIGRATIONS_FOLDER ?? "db/migrations-v2";
+  await migrate(getDb(), { migrationsFolder });
+  console.log(`[db] Migrations applied from ${migrationsFolder}`);
 
   const port = parseInt(process.env.PORT || "3000");
   const server = serve({ fetch: app.fetch, port }, () => {

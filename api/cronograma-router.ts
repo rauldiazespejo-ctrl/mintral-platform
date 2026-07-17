@@ -6,6 +6,8 @@ import { eq, and, desc } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { projects } from "../db/schema";
 
+const dateInput = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD").refine((value) => !Number.isNaN(Date.parse(`${value}T00:00:00Z`)), "Invalid date");
+
 async function requireOrganizationProject(projectId: number | undefined, organizationId: number) {
   if (projectId === undefined) throw new TRPCError({ code: "BAD_REQUEST", message: "projectId is required" });
   const [project] = await getDb().select({ id: projects.id }).from(projects)
@@ -15,17 +17,28 @@ async function requireOrganizationProject(projectId: number | undefined, organiz
 }
 
 async function requireOrganizationItem(itemId: number, organizationId: number) {
-  const [row] = await getDb().select({ id: cronogramaItems.id }).from(cronogramaItems)
+  const [row] = await getDb().select({
+    id: cronogramaItems.id,
+    projectId: cronogramaItems.projectId,
+    fechaInicio: cronogramaItems.fechaInicio,
+    fechaLimite: cronogramaItems.fechaLimite,
+  }).from(cronogramaItems)
     .innerJoin(projects, and(eq(cronogramaItems.projectId, projects.id), eq(projects.organizationId, organizationId)))
     .where(eq(cronogramaItems.id, itemId));
   if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Cronograma item not found" });
+  return row;
+}
+
+async function requireProjectItem(itemId: number, projectId: number, organizationId: number) {
+  const item = await requireOrganizationItem(itemId, organizationId);
+  if (item.projectId !== projectId) throw new TRPCError({ code: "BAD_REQUEST", message: "Dependency must belong to the same project" });
 }
 
 export const cronogramaRouter = createRouter({
   // List items by project with optional filters
   list: authedQuery
     .input(z.object({
-      projectId: z.number().optional(),
+      projectId: z.number().int().positive(),
       tipoDocumento: z.enum(["calidad", "hse", "medio_ambiente", "revision_presupuesto", "aprobacion_presupuesto", "todos"]).optional(),
       estado: z.enum(["pendiente", "en_progreso", "en_revision", "aprobado", "rechazado", "completado", "atrasado", "todos"]).optional(),
     }).optional())
@@ -55,95 +68,102 @@ export const cronogramaRouter = createRouter({
   // Create item
   create: estimatorProcedure
     .input(z.object({
-      projectId: z.number().optional(),
+      projectId: z.number().int().positive(),
       tipoDocumento: z.enum(["calidad", "hse", "medio_ambiente", "revision_presupuesto", "aprobacion_presupuesto"]),
       nombre: z.string().min(1).max(255),
       descripcion: z.string().max(255).optional(),
       responsable: z.string().max(255).optional(),
       responsableEmail: z.string().email().optional(),
-      fechaInicio: z.string().max(255).optional(),
-      fechaLimite: z.string().max(255).optional(),
-      diasAlertar: z.number().default(3),
-      dependenciaId: z.number().optional(),
+      fechaInicio: dateInput.optional(),
+      fechaLimite: dateInput.optional(),
+      diasAlertar: z.number().int().min(0).max(365).default(3),
+      dependenciaId: z.number().int().positive().optional(),
       prioridad: z.enum(["baja", "media", "alta", "critica"]).default("media"),
       estado: z.enum(["pendiente", "en_progreso", "en_revision", "aprobado", "rechazado", "completado", "atrasado"]).default("pendiente"),
-      progresoPorcentaje: z.number().default(0),
+      progresoPorcentaje: z.number().int().min(0).max(100).default(0),
       notas: z.string().max(255).optional(),
     }))
     .mutation(async ({ input, ctx }) => {
       const db = getDb();
       await requireOrganizationProject(input.projectId, ctx.organizationId!);
-      const [item] = await db.insert(cronogramaItems).values({
-        ...input,
-        fechaInicio: input.fechaInicio ? new Date(input.fechaInicio) : undefined,
-        fechaLimite: input.fechaLimite ? new Date(input.fechaLimite) : undefined,
-      }).returning({ id: cronogramaItems.id });
-
-      await db.insert(cronogramaActividadLog).values({
-        itemId: item.id,
-        accion: "creo",
-        descripcion: `Documento "${input.nombre}" creado`,
+      if (input.dependenciaId) await requireProjectItem(input.dependenciaId, input.projectId, ctx.organizationId!);
+      if (input.fechaInicio && input.fechaLimite && input.fechaInicio > input.fechaLimite) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "La fecha de inicio no puede ser posterior a la fecha límite" });
+      }
+      return db.transaction(async (tx) => {
+        const [item] = await tx.insert(cronogramaItems).values({
+          ...input,
+          fechaInicio: input.fechaInicio ? new Date(input.fechaInicio) : undefined,
+          fechaLimite: input.fechaLimite ? new Date(input.fechaLimite) : undefined,
+        }).returning({ id: cronogramaItems.id });
+        await tx.insert(cronogramaActividadLog).values({
+          itemId: item.id,
+          accion: "creo",
+          descripcion: `Documento "${input.nombre}" creado`,
+        });
+        return { id: item.id };
       });
-
-      return { id: item.id };
     }),
 
   // Update item
   update: estimatorProcedure
     .input(z.object({
-      id: z.number(),
+      id: z.number().int().positive(),
       nombre: z.string().max(255).optional(),
       descripcion: z.string().max(255).optional(),
       responsable: z.string().max(255).optional(),
       responsableEmail: z.string().email().optional(),
       etapa: z.enum(["elaboracion", "revision", "aprobacion", "completado", "atrasado"]).optional(),
-      fechaInicio: z.string().max(255).optional(),
-      fechaLimite: z.string().max(255).optional(),
-      diasAlertar: z.number().optional(),
+      fechaInicio: dateInput.optional(),
+      fechaLimite: dateInput.optional(),
+      diasAlertar: z.number().int().min(0).max(365).optional(),
       prioridad: z.enum(["baja", "media", "alta", "critica"]).optional(),
       estado: z.enum(["pendiente", "en_progreso", "en_revision", "aprobado", "rechazado", "completado", "atrasado"]).optional(),
-      progresoPorcentaje: z.number().optional(),
+      progresoPorcentaje: z.number().int().min(0).max(100).optional(),
       notas: z.string().max(255).optional(),
     }))
     .mutation(async ({ input, ctx }) => {
       const db = getDb();
       const { id, fechaInicio, fechaLimite, ...data } = input;
-      await requireOrganizationItem(id, ctx.organizationId!);
-
-      await db.update(cronogramaItems).set({
-        ...data,
-        ...(fechaInicio ? { fechaInicio: new Date(fechaInicio) } : {}),
-        ...(fechaLimite ? { fechaLimite: new Date(fechaLimite) } : {}),
-      }).where(eq(cronogramaItems.id, id));
-
-      // Log activity
-      await db.insert(cronogramaActividadLog).values({
-        itemId: id,
-        accion: "edito",
-        descripcion: `Documento actualizado`,
+      const existing = await requireOrganizationItem(id, ctx.organizationId!);
+      const nextStart = fechaInicio ? new Date(fechaInicio) : existing.fechaInicio;
+      const nextEnd = fechaLimite ? new Date(fechaLimite) : existing.fechaLimite;
+      if (nextStart && nextEnd && nextStart > nextEnd) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "La fecha de inicio no puede ser posterior a la fecha límite" });
+      }
+      return db.transaction(async (tx) => {
+        await tx.update(cronogramaItems).set({
+          ...data,
+          ...(fechaInicio ? { fechaInicio: new Date(fechaInicio) } : {}),
+          ...(fechaLimite ? { fechaLimite: new Date(fechaLimite) } : {}),
+          ...(data.estado === "completado" || data.estado === "aprobado" ? { fechaCompletado: new Date() } : {}),
+        }).where(eq(cronogramaItems.id, id));
+        await tx.insert(cronogramaActividadLog).values({
+          itemId: id,
+          accion: "edito",
+          descripcion: "Documento actualizado",
+        });
+        return { success: true };
       });
-
-      return { success: true };
     }),
 
   // Delete item
   delete: estimatorProcedure
-    .input(z.object({ id: z.number() }))
+    .input(z.object({ id: z.number().int().positive() }))
     .mutation(async ({ input, ctx }) => {
       const db = getDb();
       await requireOrganizationItem(input.id, ctx.organizationId!);
-      await db.delete(cronogramaActividadLog).where(eq(cronogramaActividadLog.itemId, input.id));
-      await db.delete(cronogramaAlertas).where(eq(cronogramaAlertas.itemId, input.id));
-      await db.delete(cronogramaItems).where(eq(cronogramaItems.id, input.id));
+      const [deleted] = await db.delete(cronogramaItems).where(eq(cronogramaItems.id, input.id)).returning({ id: cronogramaItems.id });
+      if (!deleted) throw new TRPCError({ code: "NOT_FOUND" });
       return { success: true };
     }),
 
   // Batch create from template
   batchCreate: estimatorProcedure
     .input(z.object({
-      projectId: z.number().optional(),
+      projectId: z.number().int().positive(),
       template: z.enum(["calidad", "hse", "medio_ambiente", "presupuesto", "todas"]),
-      fechaInicioBase: z.string().max(255),
+      fechaInicioBase: dateInput,
     }))
     .mutation(async ({ input, ctx }) => {
       const db = getDb();
@@ -237,9 +257,9 @@ export const cronogramaRouter = createRouter({
   // Update progress / advance stage
   avanzarEtapa: reviewerProcedure
     .input(z.object({
-      id: z.number(),
+      id: z.number().int().positive(),
       nuevaEtapa: z.enum(["elaboracion", "revision", "aprobacion", "completado"]),
-      progresoPorcentaje: z.number().optional(),
+      progresoPorcentaje: z.number().int().min(0).max(100).optional(),
       notas: z.string().max(255).optional(),
     }))
     .mutation(async ({ input, ctx }) => {
@@ -269,7 +289,7 @@ export const cronogramaRouter = createRouter({
   // Add comment to item
   comentar: reviewerProcedure
     .input(z.object({
-      itemId: z.number(),
+      itemId: z.number().int().positive(),
       comentario: z.string().min(1).max(255),
       usuario: z.string().max(255).optional(),
     }))
@@ -287,7 +307,7 @@ export const cronogramaRouter = createRouter({
 
   // Get alerts for project
   alertas: authedQuery
-    .input(z.object({ projectId: z.number().optional() }).optional())
+    .input(z.object({ projectId: z.number().int().positive() }))
     .query(async ({ input, ctx }) => {
       const db = getDb();
       const projectId = await requireOrganizationProject(input?.projectId, ctx.organizationId!);
@@ -298,7 +318,7 @@ export const cronogramaRouter = createRouter({
 
   // Mark alert as read
   marcarAlertaLeida: reviewerProcedure
-    .input(z.object({ id: z.number() }))
+    .input(z.object({ id: z.number().int().positive() }))
     .mutation(async ({ input, ctx }) => {
       const db = getDb();
       const [alert] = await db.select({ itemId: cronogramaAlertas.itemId }).from(cronogramaAlertas).where(eq(cronogramaAlertas.id, input.id));
@@ -310,7 +330,7 @@ export const cronogramaRouter = createRouter({
 
   // Get activity log for item
   actividadLog: authedQuery
-    .input(z.object({ itemId: z.number() }))
+    .input(z.object({ itemId: z.number().int().positive() }))
     .query(async ({ input, ctx }) => {
       const db = getDb();
       await requireOrganizationItem(input.itemId, ctx.organizationId!);

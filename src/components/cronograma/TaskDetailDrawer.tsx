@@ -1,6 +1,6 @@
 import { TIPO_DOCUMENTO_LABELS, ESTADO_LABELS, ESTADO_COLORS, ESTADO_BG_COLORS } from '@/types/cronograma';
 import type { CronogramaItem } from '@/types/cronograma';
-import { X, User, Calendar, FileText, MessageSquare, Activity } from 'lucide-react';
+import { X, User, Calendar, FileText, MessageSquare, Activity, Pencil, Trash2 } from 'lucide-react';
 import ProgressBar from './ProgressBar';
 import { trpc } from '@/lib/trpc';
 
@@ -8,14 +8,18 @@ interface TaskDetailDrawerProps {
   item: CronogramaItem | null;
   isOpen: boolean;
   onClose: () => void;
+  onEdit: (item: CronogramaItem) => void;
+  onDelete: (item: CronogramaItem) => void;
 }
 
 function formatDate(dateStr: string): string {
+  if (!dateStr) return 'Sin fecha';
   const d = new Date(dateStr + 'T00:00:00');
+  if (Number.isNaN(d.getTime())) return 'Sin fecha';
   return d.toLocaleDateString('es-CL', { month: 'short', day: 'numeric' });
 }
 
-export default function TaskDetailDrawer({ item, isOpen, onClose }: TaskDetailDrawerProps) {
+export default function TaskDetailDrawer({ item, isOpen, onClose, onEdit, onDelete }: TaskDetailDrawerProps) {
   const activityQuery = trpc.cronograma.actividadLog.useQuery(
     { itemId: item?.id ?? 0 },
     { enabled: Boolean(item?.id && isOpen) },
@@ -36,7 +40,7 @@ export default function TaskDetailDrawer({ item, isOpen, onClose }: TaskDetailDr
       <div
         className="fixed top-0 right-0 h-full z-50 transition-transform duration-300 ease-out flex flex-col"
         style={{
-          width: '400px',
+          width: 'min(400px, 100vw)',
           background: '#111111',
           borderLeft: '1px solid #1f1f1f',
           transform: isOpen ? 'translateX(0)' : 'translateX(100%)',
@@ -186,6 +190,15 @@ export default function TaskDetailDrawer({ item, isOpen, onClose }: TaskDetailDr
               ))}
             </div>
           </div>
+        </div>
+
+        <div className="flex gap-2 px-5 py-4 border-t border-[#1f1f1f] shrink-0">
+          <button onClick={() => onEdit(item)} className="flex-1 inline-flex items-center justify-center gap-2 rounded-lg border border-[#1f1f1f] px-3 py-2 text-sm text-[#ededed] hover:bg-[#1f1f1f]">
+            <Pencil className="w-4 h-4" /> Editar
+          </button>
+          <button onClick={() => onDelete(item)} className="flex-1 inline-flex items-center justify-center gap-2 rounded-lg bg-red-950/40 px-3 py-2 text-sm text-red-400 hover:bg-red-950/70">
+            <Trash2 className="w-4 h-4" /> Eliminar
+          </button>
         </div>
       </div>
     </>

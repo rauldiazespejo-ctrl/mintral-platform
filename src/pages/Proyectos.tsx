@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback } from 'react'
+import { useState, useMemo, useCallback, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   type ColumnDef,
@@ -17,6 +17,9 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { trpc } from '@/lib/trpc'
+import { useAuth } from '@/hooks/useAuth'
+import { parseProjectCsv } from '@/lib/projectCsv'
+import { toast } from 'sonner'
 
 type ProjectStatus = 'Borrador' | 'En Revisión' | 'Enviado' | 'Ganado' | 'Perdido' | 'Archivado'
 type ProjectType = 'Superficie' | 'Subterránea' | 'Industrial' | 'Obra Civil'
@@ -25,6 +28,7 @@ interface Project {
   id: string; code: string; name: string; client: string; type: ProjectType
   region: string; comuna: string; altitude: number; status: ProjectStatus
   amount: number; deadline: string; description: string
+  rawStatus: 'borrador' | 'en_revision' | 'enviado' | 'ganado' | 'perdido' | 'archivado'
 }
 
 const statusLabels = { borrador: 'Borrador', en_revision: 'En Revisión', enviado: 'Enviado', ganado: 'Ganado', perdido: 'Perdido', archivado: 'Archivado' } as const
@@ -80,14 +84,25 @@ function TypeBadge({ type }: { type: ProjectType }) {
 }
 
 export default function Proyectos() {
+  const { organization } = useAuth()
   const projectsQuery = trpc.projects.list.useQuery()
   const utils = trpc.useUtils()
   const createProject = trpc.projects.create.useMutation()
+  const updateProject = trpc.projects.update.useMutation()
+  const deleteProject = trpc.projects.delete.useMutation()
+  const importProjects = trpc.projects.import.useMutation()
   const archiveProject = trpc.projects.archive.useMutation()
   const restoreProject = trpc.projects.restore.useMutation()
   const [showCreate, setShowCreate] = useState(false)
   const [newName, setNewName] = useState('')
   const [newClient, setNewClient] = useState('')
+  const [editingProject, setEditingProject] = useState<Project | null>(null)
+  const [editName, setEditName] = useState('')
+  const [editClient, setEditClient] = useState('')
+  const [editStatus, setEditStatus] = useState<Project['rawStatus']>('borrador')
+  const [editAmount, setEditAmount] = useState('0')
+  const [editDeadline, setEditDeadline] = useState('')
+  const fileInputRef = useRef<HTMLInputElement>(null)
   const data = useMemo<Project[]>(() => (projectsQuery.data ?? []).map((project) => ({
     id: String(project.id),
     code: `PRJ-${String(project.id).padStart(6, '0')}`,
@@ -101,6 +116,7 @@ export default function Proyectos() {
     amount: Number(project.montoTotal ?? 0),
     deadline: project.fechaLimite ? new Date(project.fechaLimite).toISOString() : '',
     description: project.description ?? '',
+    rawStatus: project.status,
   })), [projectsQuery.data])
   const [sorting, setSorting] = useState<SortingState>([])
   const [globalFilter, setGlobalFilter] = useState('')
@@ -119,6 +135,29 @@ export default function Proyectos() {
     })
   }, [data, statusFilter, typeFilter, globalFilter])
 
+  const beginEdit = useCallback((project: Project) => {
+    setEditingProject(project)
+    setEditName(project.name)
+    setEditClient(project.client === 'Sin cliente' ? '' : project.client)
+    setEditStatus(project.rawStatus)
+    setEditAmount(String(project.amount))
+    setEditDeadline(project.deadline ? project.deadline.slice(0, 10) : '')
+  }, [])
+
+  const handleImport = async (file: File | undefined) => {
+    if (!file) return
+    try {
+      const rows = parseProjectCsv(await file.text())
+      const result = await importProjects.mutateAsync({ rows })
+      await utils.projects.list.invalidate()
+      toast.success(`${result.count} proyectos importados`)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'No fue posible importar el CSV')
+    } finally {
+      if (fileInputRef.current) fileInputRef.current.value = ''
+    }
+  }
+
   const columns = useMemo<ColumnDef<Project>[]>(() => [
     { accessorKey: 'code', header: 'Código', cell: ({ getValue }) => <span className="font-mono text-[10px] text-[#666666]">{getValue<string>()}</span>, size: 100 },
     { accessorKey: 'name', header: 'Proyecto', cell: ({ row }) => <div><div className="text-xs font-medium text-[#ededed]">{row.original.name}</div><div className="text-[10px] text-[#a1a1a1]">{row.original.client}</div></div> },
@@ -127,13 +166,15 @@ export default function Proyectos() {
     { accessorKey: 'status', header: 'Estado', cell: ({ getValue }) => <StatusBadge status={getValue<ProjectStatus>()} />, size: 140 },
     { accessorKey: 'amount', header: 'Monto Total', cell: ({ getValue }) => <span className="font-mono text-xs text-[#ededed] text-right block">{formatCLP(getValue<number>())}</span>, size: 160 },
     { accessorKey: 'deadline', header: 'Fecha Límite', cell: ({ getValue }) => {
-      const date = new Date(getValue<string>())
+      const raw = getValue<string>()
+      if (!raw) return <span className="text-[10px] text-[#666666]">Sin fecha</span>
+      const date = new Date(raw)
       const now = new Date()
       const diffDays = Math.ceil((date.getTime() - now.getTime()) / (1000 * 60 * 60 * 24))
       return <div className="text-right"><span className="text-[10px] text-[#a1a1a1]">{date.toLocaleDateString('es-CL')}</span>{diffDays <= 7 && diffDays > 0 && <span className="ml-2 inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-semibold bg-[#2d1b00]/60 text-[#f59e0b] uppercase">Pronto</span>}</div>
     }, size: 120 },
-    { id: 'actions', header: '', cell: ({ row }) => <div className="flex items-center justify-center gap-1"><button title={row.original.status === 'Archivado' ? 'Restaurar' : 'Archivar'} onClick={async () => { const id = Number(row.original.id); if (row.original.status === 'Archivado') await restoreProject.mutateAsync({ id }); else await archiveProject.mutateAsync({ id }); await utils.projects.list.invalidate(); }} className="p-1.5 rounded-md hover:bg-[#171717] text-[#a1a1a1] hover:text-[#ededed] transition-colors">{row.original.status === 'Archivado' ? <ArchiveRestore className="w-4 h-4" /> : <Archive className="w-4 h-4" />}</button></div>, size: 100 },
-  ], [archiveProject, restoreProject, utils.projects.list])
+    { id: 'actions', header: '', cell: ({ row }) => <div className="flex items-center justify-center gap-1"><button title="Editar" onClick={() => beginEdit(row.original)} className="p-1.5 rounded-md hover:bg-[#171717] text-[#a1a1a1] hover:text-[#ededed]"><Pencil className="w-4 h-4" /></button><button title={row.original.status === 'Archivado' ? 'Restaurar' : 'Archivar'} onClick={async () => { const id = Number(row.original.id); try { if (row.original.status === 'Archivado') await restoreProject.mutateAsync({ id }); else await archiveProject.mutateAsync({ id }); await utils.projects.list.invalidate(); toast.success(row.original.status === 'Archivado' ? 'Proyecto restaurado' : 'Proyecto archivado'); } catch (error) { toast.error(error instanceof Error ? error.message : 'No fue posible cambiar el estado'); } }} className="p-1.5 rounded-md hover:bg-[#171717] text-[#a1a1a1] hover:text-[#ededed] transition-colors">{row.original.status === 'Archivado' ? <ArchiveRestore className="w-4 h-4" /> : <Archive className="w-4 h-4" />}</button>{(organization?.role === 'owner' || organization?.role === 'admin') && <button title="Eliminar definitivamente" onClick={async () => { if (!window.confirm(`¿Eliminar definitivamente "${row.original.name}" y todos sus datos?`)) return; try { await deleteProject.mutateAsync({ id: Number(row.original.id) }); await utils.projects.list.invalidate(); toast.success('Proyecto eliminado'); } catch (error) { toast.error(error instanceof Error ? error.message : 'No fue posible eliminar el proyecto'); } }} className="p-1.5 rounded-md hover:bg-red-950/50 text-red-500"><X className="w-4 h-4" /></button>}</div>, size: 130 },
+  ], [archiveProject, beginEdit, deleteProject, organization?.role, restoreProject, utils.projects.list])
 
   const table = useReactTable({
     data: filteredData, columns, state: { sorting }, onSortingChange: setSorting,
@@ -153,15 +194,26 @@ export default function Proyectos() {
           <p className="text-xs text-[#a1a1a1] mt-1">Gestiona tus proyectos, licitaciones y oportunidades de negocio</p>
         </div>
         <div className="flex items-center gap-3">
-          <button disabled title="Importación masiva pendiente de validación" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-medium text-[#666] cursor-not-allowed"><Upload className="w-4 h-4" strokeWidth={1.5} />Importar · Próximamente</button>
+          <input ref={fileInputRef} type="file" accept=".csv,text/csv" className="hidden" onChange={(event) => void handleImport(event.target.files?.[0])} />
+          <button disabled={importProjects.isPending} onClick={() => fileInputRef.current?.click()} title="Importar hasta 500 proyectos desde CSV" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-medium text-[#a1a1a1] hover:text-[#ededed] disabled:opacity-50"><Upload className="w-4 h-4" strokeWidth={1.5} />{importProjects.isPending ? 'Importando…' : 'Importar CSV'}</button>
           <button onClick={() => setShowCreate((value) => !value)} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-xs font-semibold text-white bg-[#d4a373] hover:bg-[#c49365] transition-all"><Plus className="w-4 h-4" strokeWidth={2} />Nuevo Proyecto</button>
         </div>
       </motion.div>
 
-      {showCreate && <form onSubmit={async (event) => { event.preventDefault(); await createProject.mutateAsync({ name: newName, client: newClient || undefined }); await utils.projects.list.invalidate(); setNewName(''); setNewClient(''); setShowCreate(false); }} className="grid sm:grid-cols-3 gap-3 border border-[#1f1f1f] rounded-xl p-4">
+      {showCreate && <form onSubmit={async (event) => { event.preventDefault(); try { await createProject.mutateAsync({ name: newName, client: newClient || undefined }); await utils.projects.list.invalidate(); setNewName(''); setNewClient(''); setShowCreate(false); toast.success('Proyecto creado'); } catch (error) { toast.error(error instanceof Error ? error.message : 'No fue posible crear el proyecto'); } }} className="grid sm:grid-cols-3 gap-3 border border-[#1f1f1f] rounded-xl p-4">
         <input required value={newName} onChange={(event) => setNewName(event.target.value)} placeholder="Nombre del proyecto" className="bg-[#0a0a0a] border border-[#1f1f1f] rounded-lg px-3 py-2 text-sm" />
         <input value={newClient} onChange={(event) => setNewClient(event.target.value)} placeholder="Cliente" className="bg-[#0a0a0a] border border-[#1f1f1f] rounded-lg px-3 py-2 text-sm" />
         <button disabled={createProject.isPending} className="rounded-lg bg-[#d4a373] text-white text-sm font-semibold">{createProject.isPending ? 'Guardando…' : 'Crear proyecto'}</button>
+      </form>}
+
+      {editingProject && <form onSubmit={async (event) => { event.preventDefault(); try { await updateProject.mutateAsync({ id: Number(editingProject.id), name: editName, client: editClient || null, status: editStatus, montoTotal: editAmount || null, fechaLimite: editDeadline || null }); await utils.projects.list.invalidate(); setEditingProject(null); toast.success('Proyecto actualizado'); } catch (error) { toast.error(error instanceof Error ? error.message : 'No fue posible actualizar el proyecto'); } }} className="grid md:grid-cols-6 gap-3 border border-[#1f1f1f] rounded-xl p-4">
+        <input required value={editName} onChange={(event) => setEditName(event.target.value)} aria-label="Nombre del proyecto" className="md:col-span-2 bg-[#0a0a0a] border border-[#1f1f1f] rounded-lg px-3 py-2 text-sm" />
+        <input value={editClient} onChange={(event) => setEditClient(event.target.value)} aria-label="Cliente" className="bg-[#0a0a0a] border border-[#1f1f1f] rounded-lg px-3 py-2 text-sm" />
+        <select value={editStatus} onChange={(event) => setEditStatus(event.target.value as Project['rawStatus'])} aria-label="Estado" className="bg-[#0a0a0a] border border-[#1f1f1f] rounded-lg px-3 py-2 text-sm"><option value="borrador">Borrador</option><option value="en_revision">En revisión</option><option value="enviado">Enviado</option><option value="ganado">Ganado</option><option value="perdido">Perdido</option><option value="archivado">Archivado</option></select>
+        <input type="number" min="0" step="0.01" value={editAmount} onChange={(event) => setEditAmount(event.target.value)} aria-label="Monto total" className="bg-[#0a0a0a] border border-[#1f1f1f] rounded-lg px-3 py-2 text-sm" />
+        <input type="date" value={editDeadline} onChange={(event) => setEditDeadline(event.target.value)} aria-label="Fecha límite" className="bg-[#0a0a0a] border border-[#1f1f1f] rounded-lg px-3 py-2 text-sm" />
+        <button disabled={updateProject.isPending} className="md:col-span-5 rounded-lg bg-[#d4a373] text-white py-2 text-sm font-semibold">{updateProject.isPending ? 'Guardando…' : 'Guardar cambios'}</button>
+        <button type="button" onClick={() => setEditingProject(null)} className="rounded-lg border border-[#1f1f1f] py-2 text-sm">Cancelar</button>
       </form>}
 
       <div className="flex flex-wrap items-center gap-3 p-4 bg-[#0a0a0a] border border-[#1f1f1f] rounded-xl">

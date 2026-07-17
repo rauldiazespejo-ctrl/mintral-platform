@@ -17,7 +17,7 @@ import {
 interface TaskEditModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSave: (item: Partial<CronogramaItem>) => void;
+  onSave: (item: Partial<CronogramaItem>) => Promise<boolean>;
   item?: CronogramaItem | null;
 }
 
@@ -35,9 +35,12 @@ export default function TaskEditModal({ isOpen, onClose, onSave, item }: TaskEdi
   const [estado, setEstado] = useState<EstadoItem>(item?.estado ?? 'pendiente');
   const [progreso, setProgreso] = useState(item?.progresoPorcentaje ?? 0);
   const [notas, setNotas] = useState(item?.notas ?? '');
+  const [isSaving, setIsSaving] = useState(false);
 
-  const handleSave = () => {
-    onSave({
+  const handleSave = async () => {
+    if (!nombre.trim() || isSaving) return;
+    setIsSaving(true);
+    const saved = await onSave({
       nombre,
       tipoDocumento: tipo,
       responsable: responsable || null,
@@ -47,7 +50,8 @@ export default function TaskEditModal({ isOpen, onClose, onSave, item }: TaskEdi
       progresoPorcentaje: progreso,
       notas: notas || null,
     });
-    onClose();
+    setIsSaving(false);
+    if (saved) onClose();
   };
 
   return (
@@ -183,10 +187,11 @@ export default function TaskEditModal({ isOpen, onClose, onSave, item }: TaskEdi
           </button>
           <button
             onClick={handleSave}
+            disabled={!nombre.trim() || isSaving}
             className="px-4 py-2 rounded-lg text-sm font-medium text-white transition-all duration-150"
             style={{ background: '#d4a373' }}
           >
-            Guardar
+            {isSaving ? 'Guardando…' : 'Guardar'}
           </button>
         </div>
       </DialogContent>

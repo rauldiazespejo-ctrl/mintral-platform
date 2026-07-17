@@ -1,11 +1,28 @@
 import { z } from "zod";
-import { createRouter, authedQuery, estimatorProcedure, organizationAdminProcedure } from "./middleware";
+import { createRouter, authedQuery, estimatorProcedure, organizationAdminProcedure, reviewerProcedure } from "./middleware";
 import { getDb } from "./queries/connection";
 import { projects, priceAlerts, activities } from "../db/schema";
 import { and, desc, eq } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 
 const inOrganization = (organizationId: number) => eq(projects.organizationId, organizationId);
+const dateInput = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD").refine((value) => !Number.isNaN(Date.parse(`${value}T00:00:00Z`)), "Invalid date");
+const decimalInput = z.string().regex(/^\d+(?:\.\d{1,2})?$/, "Use a positive number with up to two decimals");
+const projectInput = z.object({
+  name: z.string().min(1).max(255),
+  client: z.string().max(255).optional(),
+  description: z.string().max(5000).optional(),
+  type: z.enum(["superficie", "subterranea", "industrial", "obra_civil"]).default("superficie"),
+  status: z.enum(["borrador", "en_revision", "enviado", "ganado", "perdido", "archivado"]).default("borrador"),
+  region: z.string().max(255).optional(),
+  comuna: z.string().max(255).optional(),
+  altitud: z.string().max(255).optional(),
+  distanciaSantiago: z.string().max(255).optional(),
+  turno: z.enum(["7x7", "5x2", "4x3", "14x14"]).default("7x7"),
+  montoTotal: decimalInput.optional(),
+  fechaLimite: dateInput.optional(),
+  fechaInicio: dateInput.optional(),
+});
 
 export const projectRouter = createRouter({
   list: authedQuery.query(async ({ ctx }) => {
@@ -22,21 +39,7 @@ export const projectRouter = createRouter({
     }),
 
   create: estimatorProcedure
-    .input(z.object({
-      name: z.string().min(1).max(255),
-      client: z.string().max(255).optional(),
-      description: z.string().max(255).optional(),
-      type: z.enum(["superficie", "subterranea", "industrial", "obra_civil"]).default("superficie"),
-      status: z.enum(["borrador", "en_revision", "enviado", "ganado", "perdido", "archivado"]).default("borrador"),
-      region: z.string().max(255).optional(),
-      comuna: z.string().max(255).optional(),
-      altitud: z.string().max(255).optional(),
-      distanciaSantiago: z.string().max(255).optional(),
-      turno: z.enum(["7x7", "5x2", "4x3", "14x14"]).default("7x7"),
-      montoTotal: z.string().max(255).optional(),
-      fechaLimite: z.string().max(255).optional(),
-      fechaInicio: z.string().max(255).optional(),
-    }))
+    .input(projectInput)
     .mutation(async ({ input, ctx }) => {
       const db = getDb();
       const [result] = await db.insert(projects).values({
@@ -49,11 +52,24 @@ export const projectRouter = createRouter({
       return { id: result.id };
     }),
 
+  import: estimatorProcedure.input(z.object({ rows: z.array(projectInput).min(1).max(500) })).mutation(async ({ input, ctx }) => {
+    return getDb().transaction(async (tx) => {
+      const inserted = await tx.insert(projects).values(input.rows.map((row) => ({
+        ...row,
+        organizationId: ctx.organizationId,
+        createdBy: ctx.user!.unionId,
+        fechaLimite: row.fechaLimite ? new Date(row.fechaLimite) : undefined,
+        fechaInicio: row.fechaInicio ? new Date(row.fechaInicio) : undefined,
+      }))).returning({ id: projects.id });
+      return { count: inserted.length, ids: inserted.map((row) => row.id) };
+    });
+  }),
+
   update: estimatorProcedure
     .input(z.object({
       id: z.number().int().positive(), name: z.string().min(1).max(255).optional(), client: z.string().max(255).nullable().optional(),
       description: z.string().max(5000).nullable().optional(), status: z.enum(["borrador", "en_revision", "enviado", "ganado", "perdido", "archivado"]).optional(),
-      montoTotal: z.string().max(255).nullable().optional(), fechaLimite: z.string().nullable().optional(),
+      montoTotal: decimalInput.nullable().optional(), fechaLimite: dateInput.nullable().optional(),
     }))
     .mutation(async ({ input, ctx }) => {
       const { id, fechaLimite, ...values } = input;
@@ -85,7 +101,7 @@ export const projectRouter = createRouter({
     const allProjects = await db.select().from(projects).where(inOrganization(ctx.organizationId!));
     const totalPresupuestos = allProjects.length;
     const totalMonto = allProjects.reduce((sum, p) => {
-      const monto = parseFloat(p.montoTotal?.replace(/\./g, "") || "0");
+      const monto = Number(p.montoTotal ?? 0);
       return sum + monto;
     }, 0);
     const enviados = allProjects.filter(p => p.status === "enviado").length;
@@ -111,7 +127,16 @@ export const alertRouter = createRouter({
     const db = getDb();
     return db.select({ alert: priceAlerts }).from(priceAlerts)
       .innerJoin(projects, and(eq(priceAlerts.projectId, projects.id), inOrganization(ctx.organizationId!)))
+      .where(eq(priceAlerts.resolved, 0))
       .orderBy(desc(priceAlerts.createdAt)).then(rows => rows.map(({ alert }) => alert));
+  }),
+  resolve: reviewerProcedure.input(z.object({ id: z.number().int().positive() })).mutation(async ({ input, ctx }) => {
+    const [owned] = await getDb().select({ id: priceAlerts.id }).from(priceAlerts)
+      .innerJoin(projects, and(eq(priceAlerts.projectId, projects.id), inOrganization(ctx.organizationId!)))
+      .where(eq(priceAlerts.id, input.id));
+    if (!owned) throw new TRPCError({ code: "NOT_FOUND" });
+    await getDb().update(priceAlerts).set({ resolved: 1 }).where(eq(priceAlerts.id, input.id));
+    return { success: true };
   }),
 });
 

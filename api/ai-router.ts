@@ -1,6 +1,6 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
-import { authedQuery, createRouter } from "./middleware";
+import { authedQuery, createRouter, estimatorProcedure } from "./middleware";
 import { chatCompletion, hasAIKey } from "./lib/ai";
 import { aiLogger } from "./lib/logger";
 
@@ -48,7 +48,7 @@ async function structuredCompletion<T>(system: string, user: string, schema: z.Z
 }
 
 export const aiRouter = createRouter({
-  parseDocument: authedQuery.input(z.object({ content: z.string().min(10).max(100_000), projectName: z.string().max(255).optional() })).mutation(async ({ input }) => {
+  parseDocument: estimatorProcedure.input(z.object({ content: z.string().min(10).max(100_000), projectName: z.string().max(255).optional() })).mutation(async ({ input }) => {
     const startedAt = Date.now();
     const data = await structuredCompletion(
       "Extrae información de licitaciones mineras chilenas. Responde solo JSON con resumenEjecutivo, requisitosTecnicos, riesgos, documentacionRequerida, criteriosEvaluacion, garantias y plazos.",
@@ -57,7 +57,7 @@ export const aiRouter = createRouter({
     );
     return { success: true as const, data, source: "ai" as const, processingTimeMs: Date.now() - startedAt };
   }),
-  generateAPU: authedQuery.input(z.object({ description: z.string().min(5).max(2000), altitud: z.string().max(255).optional(), clima: z.string().max(255).optional(), turno: z.string().max(255).optional() })).mutation(async ({ input }) => {
+  generateAPU: estimatorProcedure.input(z.object({ description: z.string().min(5).max(2000), altitud: z.string().max(255).optional(), clima: z.string().max(255).optional(), turno: z.string().max(255).optional() })).mutation(async ({ input }) => {
     const startedAt = Date.now();
     const data = await structuredCompletion(
       "Genera un APU minero chileno. Responde solo JSON con actividad, unidad, precioUnitarioTotal, factorProductividad, rendimiento, manoObra, materiales, equipos, subcontratos y notas.",
@@ -65,7 +65,7 @@ export const aiRouter = createRouter({
     );
     return { success: true as const, data, source: "ai" as const, processingTimeMs: Date.now() - startedAt };
   }),
-  predictCost: authedQuery.input(z.object({ projectType: z.enum(["superficie", "subterranea", "industrial", "obra_civil"]), altitud: z.number().nonnegative().optional(), distanciaSantiago: z.number().nonnegative().optional(), volumen: z.number().positive().optional(), numTrabajadores: z.number().int().positive().optional() })).mutation(async ({ input }) => {
+  predictCost: estimatorProcedure.input(z.object({ projectType: z.enum(["superficie", "subterranea", "industrial", "obra_civil"]), altitud: z.number().nonnegative().optional(), distanciaSantiago: z.number().nonnegative().optional(), volumen: z.number().positive().optional(), numTrabajadores: z.number().int().positive().optional() })).mutation(async ({ input }) => {
     const startedAt = Date.now();
     const data = await structuredCompletion(
       "Estima costos mineros. Responde solo JSON con scenarios, histogram, monthly, risks y keyFactors. Explicita incertidumbre; no inventes fuentes.",

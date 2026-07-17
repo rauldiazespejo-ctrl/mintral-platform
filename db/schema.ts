@@ -92,7 +92,7 @@ export type InsertProject = typeof projects.$inferInsert;
 // ─── WBS Nodes ─────────────────────────────────────────────
 export const wbsNodes = pgTable("wbs_nodes", {
   id: serial("id").primaryKey(),
-  projectId: integer("project_id").notNull().references(() => projects.id),
+  projectId: integer("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
   code: varchar("code", { length: 50 }).notNull(),
   name: varchar("name", { length: 255 }).notNull(),
   type: wbsTypeEnum("type").default("partida").notNull(),
@@ -108,8 +108,8 @@ export type InsertWbsNode = typeof wbsNodes.$inferInsert;
 // ─── Budget Items ───────────────────────────────────────────
 export const budgetItems = pgTable("budget_items", {
   id: serial("id").primaryKey(),
-  wbsNodeId: integer("wbs_node_id").notNull().references(() => wbsNodes.id),
-  projectId: integer("project_id").notNull().references(() => projects.id),
+  wbsNodeId: integer("wbs_node_id").notNull().references(() => wbsNodes.id, { onDelete: "cascade" }),
+  projectId: integer("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
   description: varchar("description", { length: 500 }),
   unit: varchar("unit", { length: 50 }),
   quantity: varchar("quantity", { length: 50 }),
@@ -127,7 +127,7 @@ export type InsertBudgetItem = typeof budgetItems.$inferInsert;
 // ─── APU Resources ──────────────────────────────────────────
 export const apuResources = pgTable("apu_resources", {
   id: serial("id").primaryKey(),
-  budgetItemId: integer("budget_item_id").notNull().references(() => budgetItems.id),
+  budgetItemId: integer("budget_item_id").notNull().references(() => budgetItems.id, { onDelete: "cascade" }),
   type: apuTypeEnum("type").notNull(),
   description: varchar("description", { length: 255 }).notNull(),
   unit: varchar("unit", { length: 50 }),
@@ -144,7 +144,7 @@ export type InsertApuResource = typeof apuResources.$inferInsert;
 // ─── Price Alerts ──────────────────────────────────────────
 export const priceAlerts = pgTable("price_alerts", {
   id: serial("id").primaryKey(),
-  projectId: integer("project_id").references(() => projects.id),
+  projectId: integer("project_id").references(() => projects.id, { onDelete: "cascade" }),
   resourceName: varchar("resource_name", { length: 255 }).notNull(),
   severity: severityEnum("severity").default("media").notNull(),
   currentPrice: decimal("current_price", { precision: 18, scale: 2 }),
@@ -161,7 +161,7 @@ export type InsertPriceAlert = typeof priceAlerts.$inferInsert;
 // ─── Activities ────────────────────────────────────────────
 export const activities = pgTable("activities", {
   id: serial("id").primaryKey(),
-  projectId: integer("project_id").references(() => projects.id),
+  projectId: integer("project_id").references(() => projects.id, { onDelete: "cascade" }),
   userName: varchar("user_name", { length: 255 }),
   action: varchar("action", { length: 100 }).notNull(),
   description: text("description"),
@@ -174,7 +174,7 @@ export type InsertActivity = typeof activities.$inferInsert;
 // ─── Cronograma Items ─────────────────────────────────────
 export const cronogramaItems = pgTable("cronograma_items", {
   id: serial("id").primaryKey(),
-  projectId: integer("project_id").references(() => projects.id),
+  projectId: integer("project_id").references(() => projects.id, { onDelete: "cascade" }),
   tipoDocumento: tipoDocEnum("tipo_documento").notNull(),
   nombre: varchar("nombre", { length: 255 }).notNull(),
   descripcion: text("descripcion"),
@@ -200,7 +200,7 @@ export type InsertCronogramaItem = typeof cronogramaItems.$inferInsert;
 // ─── Cronograma Actividad Log ────────────────────────────
 export const cronogramaActividadLog = pgTable("cronograma_actividad_log", {
   id: serial("id").primaryKey(),
-  itemId: integer("item_id").notNull().references(() => cronogramaItems.id),
+  itemId: integer("item_id").notNull().references(() => cronogramaItems.id, { onDelete: "cascade" }),
   usuario: varchar("usuario", { length: 100 }),
   accion: accionLogEnum("accion").notNull(),
   descripcion: text("descripcion"),
@@ -212,7 +212,7 @@ export type CronogramaActividadLog = typeof cronogramaActividadLog.$inferSelect;
 // ─── Cronograma Alertas ──────────────────────────────────
 export const cronogramaAlertas = pgTable("cronograma_alertas", {
   id: serial("id").primaryKey(),
-  itemId: integer("item_id").notNull().references(() => cronogramaItems.id),
+  itemId: integer("item_id").notNull().references(() => cronogramaItems.id, { onDelete: "cascade" }),
   tipo: alertaTipoEnum("tipo").notNull(),
   mensaje: varchar("mensaje", { length: 500 }),
   leida: integer("leida").default(0),
