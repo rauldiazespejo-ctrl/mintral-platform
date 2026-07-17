@@ -230,3 +230,13 @@ export const organizationParameters = pgTable("organization_parameters", {
   value: text("value").notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull().$onUpdate(() => new Date()),
 }, (table) => [uniqueIndex("organization_parameters_org_key_idx").on(table.organizationId, table.key)]);
+
+export const documents = pgTable("documents", {
+  id: serial("id").primaryKey(),
+  organizationId: integer("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  projectId: integer("project_id").references(() => projects.id, { onDelete: "cascade" }),
+  name: varchar("name", { length: 255 }).notNull(),
+  content: text("content").notNull(),
+  status: varchar("status", { length: 30 }).default("stored").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});

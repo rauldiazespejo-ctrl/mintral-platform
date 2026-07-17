@@ -7,8 +7,6 @@ const Login = lazy(() => import('./pages/Login'))
 const NotFound = lazy(() => import('./pages/NotFound'))
 const Proyectos = lazy(() => import('./pages/Proyectos'))
 const Presupuesto = lazy(() => import('./pages/Presupuesto'))
-const IaPliegos = lazy(() => import('./pages/IaPliegos'))
-const IaApus = lazy(() => import('./pages/IaApus'))
 const Parametros = lazy(() => import('./pages/Parametros'))
 const Reportes = lazy(() => import('./pages/Reportes'))
 const Configuracion = lazy(() => import('./pages/Configuracion'))
@@ -27,8 +25,8 @@ export default function App() {
         <Route path="/proyectos" element={<Proyectos />} />
         <Route path="/presupuesto" element={<Presupuesto />} />
         <Route path="/cronograma" element={<Cronograma />} />
-        <Route path="/ia/pliegos" element={<IaPliegos />} />
-        <Route path="/ia/apus" element={<IaApus />} />
+        <Route path="/ia/pliegos" element={<AiParse />} />
+        <Route path="/ia/apus" element={<AiApu />} />
         <Route path="/ai/parse" element={<AiParse />} />
         <Route path="/ai/apu" element={<AiApu />} />
         <Route path="/ai/memory" element={<AiMemory />} />

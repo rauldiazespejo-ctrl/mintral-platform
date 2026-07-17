@@ -1,7 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
-import { apuResources, budgetItems, organizationParameters, wbsNodes } from "../db/schema";
+import { apuResources, budgetItems, documents, organizationParameters, wbsNodes } from "../db/schema";
 import { requireOrganizationProject } from "./lib/authorization";
 import { authedQuery, createRouter, estimatorProcedure, organizationAdminProcedure } from "./middleware";
 import { getDb } from "./queries/connection";
@@ -64,5 +64,22 @@ export const parameterRouter = createRouter({
     const [parameter] = await getDb().insert(organizationParameters).values({ organizationId: ctx.organizationId!, ...input })
       .onConflictDoUpdate({ target: [organizationParameters.organizationId, organizationParameters.key], set: { category: input.category, value: input.value, updatedAt: new Date() } }).returning();
     return parameter;
+  }),
+});
+
+export const documentRouter = createRouter({
+  list: authedQuery.input(z.object({ projectId: z.number().int().positive().optional() }).optional()).query(async ({ input, ctx }) => {
+    const conditions = [eq(documents.organizationId, ctx.organizationId!)];
+    if (input?.projectId) { await requireOrganizationProject(input.projectId, ctx.organizationId!); conditions.push(eq(documents.projectId, input.projectId)); }
+    return getDb().select().from(documents).where(and(...conditions)).orderBy(desc(documents.createdAt));
+  }),
+  create: estimatorProcedure.input(z.object({ projectId: z.number().int().positive().optional(), name: z.string().min(1).max(255), content: z.string().min(1).max(200_000) })).mutation(async ({ input, ctx }) => {
+    if (input.projectId) await requireOrganizationProject(input.projectId, ctx.organizationId!);
+    const [document] = await getDb().insert(documents).values({ organizationId: ctx.organizationId!, ...input }).returning();
+    return document;
+  }),
+  delete: estimatorProcedure.input(z.object({ id: z.number().int().positive() })).mutation(async ({ input, ctx }) => {
+    const [deleted] = await getDb().delete(documents).where(and(eq(documents.id, input.id), eq(documents.organizationId, ctx.organizationId!))).returning({ id: documents.id });
+    if (!deleted) throw new TRPCError({ code: "NOT_FOUND" }); return { success: true };
   }),
 });
