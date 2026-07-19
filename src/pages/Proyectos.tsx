@@ -22,12 +22,12 @@ import { parseProjectCsv } from '@/lib/projectCsv'
 import { toast } from 'sonner'
 
 type ProjectStatus = 'Borrador' | 'En Revisión' | 'Enviado' | 'Ganado' | 'Perdido' | 'Archivado'
-type ProjectType = 'Superficie' | 'Subterránea' | 'Industrial' | 'Obra Civil'
+type ProjectType = 'Superficie' | 'Subterránea' | 'Industrial' | 'Obra Civil' | 'Pendiente'
 
 interface Project {
   id: string; code: string; name: string; client: string; type: ProjectType
   region: string; comuna: string; altitude: number; status: ProjectStatus
-  amount: number; actualCost: number | null; deadline: string; description: string
+  amount: number | null; actualCost: number | null; deadline: string; description: string
   rawStatus: 'borrador' | 'en_revision' | 'enviado' | 'ganado' | 'perdido' | 'archivado'
 }
 
@@ -50,6 +50,7 @@ const typeConfig: Record<ProjectType, { icon: React.ElementType; color: string; 
   'Subterránea': { icon: HardHat, color: 'text-[#38bdf8]', label: 'Minería Subterránea' },
   'Industrial': { icon: Factory, color: 'text-[#4ade80]', label: 'Industrial' },
   'Obra Civil': { icon: Route, color: 'text-[#a78bfa]', label: 'Infraestructura' },
+  'Pendiente': { icon: FileText, color: 'text-[#748188]', label: 'Pendiente de información' },
 }
 
 const allStatuses: ProjectStatus[] = ['Borrador', 'En Revisión', 'Enviado', 'Ganado', 'Perdido', 'Archivado']
@@ -59,6 +60,7 @@ const allTypes: { value: ProjectType | 'Todas'; label: string }[] = [
   { value: 'Subterránea', label: 'Minería Subterránea' },
   { value: 'Industrial', label: 'Industrial' },
   { value: 'Obra Civil', label: 'Infraestructura' },
+  { value: 'Pendiente', label: 'Pendiente de información' },
 ]
 
 function StatusBadge({ status }: { status: ProjectStatus }) {
@@ -106,15 +108,15 @@ export default function Proyectos() {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const data = useMemo<Project[]>(() => (projectsQuery.data ?? []).map((project) => ({
     id: String(project.id),
-    code: `PRJ-${String(project.id).padStart(6, '0')}`,
+    code: project.code ?? 'Sin código de fuente',
     name: project.name,
     client: project.client ?? 'Sin cliente',
-    type: typeLabels[project.type],
+    type: project.type ? typeLabels[project.type] : 'Pendiente',
     region: project.region ?? 'Sin región',
     comuna: project.comuna ?? 'Sin comuna',
-    altitude: Number(project.altitud ?? 0),
+    altitude: project.altitud === null ? 0 : Number(project.altitud),
     status: statusLabels[project.status],
-    amount: Number(project.montoTotal ?? 0),
+    amount: project.montoTotal === null ? null : Number(project.montoTotal),
     actualCost: project.costoReal === null ? null : Number(project.costoReal),
     deadline: project.fechaLimite ? new Date(project.fechaLimite).toISOString() : '',
     description: project.description ?? '',
@@ -142,7 +144,7 @@ export default function Proyectos() {
     setEditName(project.name)
     setEditClient(project.client === 'Sin cliente' ? '' : project.client)
     setEditStatus(project.rawStatus)
-    setEditAmount(String(project.amount))
+    setEditAmount(project.amount === null ? '' : String(project.amount))
     setEditActualCost(project.actualCost === null ? '' : String(project.actualCost))
     setEditDeadline(project.deadline ? project.deadline.slice(0, 10) : '')
   }, [])
@@ -167,7 +169,7 @@ export default function Proyectos() {
     { accessorKey: 'type', header: 'Tipo', cell: ({ getValue }) => <TypeBadge type={getValue<ProjectType>()} />, size: 160 },
     { accessorKey: 'region', header: 'Ubicación', cell: ({ row }) => <span className="text-xs text-[#edf1f2]">{row.original.comuna}, {row.original.altitude.toLocaleString('es-CL')} msnm</span>, size: 160 },
     { accessorKey: 'status', header: 'Estado', cell: ({ getValue }) => <StatusBadge status={getValue<ProjectStatus>()} />, size: 140 },
-    { accessorKey: 'amount', header: 'Monto Total', cell: ({ getValue }) => <span className="font-mono text-xs text-[#edf1f2] text-right block">{formatCLP(getValue<number>())}</span>, size: 160 },
+    { accessorKey: 'amount', header: 'Monto Total', cell: ({ getValue }) => { const value = getValue<number | null>(); return <span className="font-mono text-xs text-[#edf1f2] text-right block">{value === null ? 'Pendiente de cotización' : formatCLP(value)}</span> }, size: 160 },
     { accessorKey: 'actualCost', header: 'Costo Real', cell: ({ getValue }) => { const value = getValue<number | null>(); return <span className="font-mono text-xs text-[#edf1f2] text-right block">{value === null ? 'Sin registrar' : formatCLP(value)}</span> }, size: 160 },
     { accessorKey: 'deadline', header: 'Fecha Límite', cell: ({ getValue }) => {
       const raw = getValue<string>()

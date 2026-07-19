@@ -15,7 +15,7 @@ describe("PostgreSQL migrations", () => {
     }
     const tables = await database.query<{ table_name: string }>("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'");
     const names = tables.rows.map((row) => row.table_name);
-    expect(names).toEqual(expect.arrayContaining(["users", "organizations", "organization_members", "projects", "budget_items", "apu_resources", "cronograma_items", "documents", "organization_parameters", "historical_prices"]));
+    expect(names).toEqual(expect.arrayContaining(["users", "organizations", "organization_members", "projects", "budget_items", "apu_resources", "cronograma_items", "documents", "document_pages", "extracted_facts", "data_quality_issues", "organization_parameters", "historical_prices"]));
 
     await database.exec(`
       INSERT INTO organizations (id, name, slug) VALUES (1, 'Test', 'test');
@@ -28,7 +28,7 @@ describe("PostgreSQL migrations", () => {
       INSERT INTO cronograma_items (id, project_id, tipo_documento, nombre) VALUES (1, 1, 'calidad', 'Plan');
       INSERT INTO cronograma_actividad_log (item_id, accion) VALUES (1, 'creo');
       INSERT INTO cronograma_alertas (item_id, tipo) VALUES (1, 'cambio_estado');
-      INSERT INTO documents (organization_id, project_id, name, content, status, source_type, source_size, page_count) VALUES (1, 1, 'Pliego', 'Contenido', 'extracted', 'application/pdf', 2048, 3);
+      INSERT INTO documents (organization_id, project_id, name, content, status, classification, checksum_sha256, source_type, source_size, page_count) VALUES (1, 1, 'Pliego', 'Contenido', 'borrador_validacion', 'interno', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'application/pdf', 2048, 3);
       INSERT INTO historical_prices (organization_id, resource_name, category, unit, price, source, observed_at) VALUES (1, 'Acero', 'material', 'kg', 1250.50, 'OC-15', '2026-07-01');
     `);
     const [cost] = (await database.query<{ monto_total: string; costo_real: string }>("SELECT monto_total, costo_real FROM projects WHERE id = 1")).rows;

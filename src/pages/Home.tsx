@@ -319,8 +319,12 @@ export default function Home() {
         const created = new Date(project.createdAt)
         return created.getFullYear() === month.getFullYear() && created.getMonth() === month.getMonth()
       })
-      const amount = (statuses: string[]) => inMonth.filter((project) => statuses.includes(project.status))
-        .reduce((sum, project) => sum + parseMonto(project.montoTotal), 0) / 1_000_000
+      const amount = (statuses: string[]) => {
+        const valued = inMonth.filter((project) => statuses.includes(project.status) && project.montoTotal !== null)
+        return valued.length > 0
+          ? valued.reduce((sum, project) => sum + Number(project.montoTotal), 0) / 1_000_000
+          : null
+      }
       return {
         month: month.toLocaleDateString('es-CL', { month: 'short', year: '2-digit' }),
         enviados: amount(['enviado', 'ganado']),
@@ -335,7 +339,7 @@ export default function Home() {
     .slice(0, 8)
     .map((project) => ({
       proyecto: project.name,
-      estimado: parseMonto(project.montoTotal) / 1_000_000,
+      estimado: project.montoTotal === null ? null : Number(project.montoTotal) / 1_000_000,
       real: project.costoReal === null ? null : parseMonto(project.costoReal) / 1_000_000,
     })), [projects])
 
@@ -349,9 +353,9 @@ export default function Home() {
         id: p.id ?? idx,
         name: p.name,
         client: p.client || '—',
-        type: TYPE_MAP[p.type] || p.type,
+        type: p.type ? TYPE_MAP[p.type] || p.type : 'Pendiente de información',
         status: STATUS_MAP[p.status] || p.status,
-        monto: parseMonto(p.montoTotal),
+        monto: p.montoTotal === null ? null : Number(p.montoTotal),
         limite: p.fechaLimite ? new Date(p.fechaLimite).toLocaleDateString('es-CL', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—',
       }))
   }, [projects])
@@ -452,7 +456,7 @@ export default function Home() {
           iconBg="bg-[#c8753d]/15"
           iconColor="text-[#c8753d]"
           label="Monto en Licitaciones"
-          displayValue={bidAmount}
+          displayValue={(stats?.proyectosConMonto ?? 0) > 0 ? bidAmount : 'Sin datos reales'}
           trend={costTrackingTrend}
           trendColor={(costVariance ?? 0) > 0 ? 'text-warning' : 'text-[#aeb9be]'}
           trendIcon={Banknote}
@@ -464,7 +468,7 @@ export default function Home() {
           iconBg="bg-chart-blue/15"
           iconColor="text-chart-blue"
           label="Tasa de Ganancia"
-          displayValue={winRate}
+          displayValue={(stats?.adjudicados ?? 0) > 0 ? winRate : 'Sin datos reales'}
           trend={`${stats?.ganados ?? 0} proyectos ganados`}
           trendColor="text-[#aeb9be]"
           trendIcon={Target}
@@ -842,7 +846,7 @@ export default function Home() {
                       </td>
                       <td className="px-4 py-3 text-right">
                         <span className="font-mono text-body-sm text-[#edf1f2]">
-                          {formatCLP(project.monto)}
+                          {project.monto === null ? 'Pendiente de cotización' : formatCLP(project.monto)}
                         </span>
                       </td>
                       <td className="px-4 py-3 text-right">

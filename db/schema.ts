@@ -6,6 +6,8 @@ import {
   timestamp,
   integer,
   decimal,
+  boolean,
+  jsonb,
   pgEnum,
   uniqueIndex,
   index,
@@ -30,6 +32,10 @@ export const estadoEnum = pgEnum("estado", [
 ]);
 export const accionLogEnum = pgEnum("accion_log", ["creo", "edito", "avanzo_etapa", "comento", "aprobo", "rechazo"]);
 export const alertaTipoEnum = pgEnum("alerta_tipo", ["proximo_vencimiento", "vencido", "dependencia_bloqueada", "cambio_estado"]);
+export const documentClassificationEnum = pgEnum("document_classification", ["publico", "interno", "confidencial", "desconocido"]);
+export const validationStatusEnum = pgEnum("validation_status", ["borrador_validacion", "pendiente_revision", "aprobado", "rechazado"]);
+export const provenanceKindEnum = pgEnum("provenance_kind", ["fuente", "derivado", "ingreso_usuario", "propuesta_ia"]);
+export const issueSeverityEnum = pgEnum("issue_severity", ["informativa", "advertencia", "critica"]);
 
 // ─── Users ─────────────────────────────────────────────────
 export const users = pgTable("users", {
@@ -69,21 +75,24 @@ export const projects = pgTable("projects", {
   id: serial("id").primaryKey(),
   organizationId: integer("organization_id").references(() => organizations.id, { onDelete: "cascade" }),
   name: varchar("name", { length: 255 }).notNull(),
+  code: varchar("code", { length: 100 }),
   client: varchar("client", { length: 255 }),
   description: text("description"),
-  type: projectTypeEnum("type").default("superficie").notNull(),
+  type: projectTypeEnum("type"),
   status: projectStatusEnum("status").default("borrador").notNull(),
   region: varchar("region", { length: 100 }),
   comuna: varchar("comuna", { length: 100 }),
   altitud: varchar("altitud", { length: 20 }),
   distanciaSantiago: varchar("distancia_santiago", { length: 50 }),
-  turno: turnoEnum("turno").default("7x7"),
+  turno: turnoEnum("turno"),
   montoTotal: decimal("monto_total", { precision: 18, scale: 2 }),
   costoReal: decimal("costo_real", { precision: 18, scale: 2 }),
   fechaLimite: timestamp("fecha_limite"),
   fechaInicio: timestamp("fecha_inicio"),
   fechaTermino: timestamp("fecha_termino"),
   createdBy: varchar("created_by", { length: 255 }),
+  dataStatus: validationStatusEnum("data_status").default("pendiente_revision").notNull(),
+  sourceLabel: varchar("source_label", { length: 500 }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull().$onUpdate(() => new Date()),
 });
@@ -119,6 +128,11 @@ export const budgetItems = pgTable("budget_items", {
   unitPrice: decimal("unit_price", { precision: 18, scale: 2 }),
   totalPrice: decimal("total_price", { precision: 18, scale: 2 }),
   formula: text("formula"),
+  currency: varchar("currency", { length: 3 }),
+  source: varchar("source", { length: 500 }),
+  sourceDocumentId: integer("source_document_id"),
+  sourcePage: integer("source_page"),
+  validationStatus: validationStatusEnum("validation_status").default("pendiente_revision").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull().$onUpdate(() => new Date()),
 });
@@ -137,6 +151,11 @@ export const apuResources = pgTable("apu_resources", {
   unitPrice: decimal("unit_price", { precision: 18, scale: 2 }),
   totalPrice: decimal("total_price", { precision: 18, scale: 2 }),
   rendimiento: varchar("rendimiento", { length: 50 }),
+  currency: varchar("currency", { length: 3 }),
+  source: varchar("source", { length: 500 }),
+  sourceDocumentId: integer("source_document_id"),
+  sourcePage: integer("source_page"),
+  validationStatus: validationStatusEnum("validation_status").default("pendiente_revision").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -238,13 +257,69 @@ export const documents = pgTable("documents", {
   organizationId: integer("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
   projectId: integer("project_id").references(() => projects.id, { onDelete: "cascade" }),
   name: varchar("name", { length: 255 }).notNull(),
+  originalFilename: varchar("original_filename", { length: 255 }),
   content: text("content").notNull(),
-  status: varchar("status", { length: 30 }).default("stored").notNull(),
+  status: validationStatusEnum("status").default("borrador_validacion").notNull(),
+  classification: documentClassificationEnum("classification").default("desconocido").notNull(),
+  checksumSha256: varchar("checksum_sha256", { length: 64 }),
+  extractionMethod: varchar("extraction_method", { length: 100 }).default("manual").notNull(),
+  externalProcessingAllowed: boolean("external_processing_allowed").default(false).notNull(),
   sourceType: varchar("source_type", { length: 100 }).default("text/plain").notNull(),
   sourceSize: integer("source_size").default(0).notNull(),
   pageCount: integer("page_count"),
+  uploadedBy: integer("uploaded_by").references(() => users.id, { onDelete: "set null" }),
+  reviewedBy: integer("reviewed_by").references(() => users.id, { onDelete: "set null" }),
+  reviewedAt: timestamp("reviewed_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+  updatedAt: timestamp("updated_at").defaultNow().notNull().$onUpdate(() => new Date()),
+}, (table) => [uniqueIndex("documents_org_checksum_idx").on(table.organizationId, table.checksumSha256)]);
+
+export const documentPages = pgTable("document_pages", {
+  id: serial("id").primaryKey(),
+  documentId: integer("document_id").notNull().references(() => documents.id, { onDelete: "cascade" }),
+  pageNumber: integer("page_number").notNull(),
+  content: text("content").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [uniqueIndex("document_pages_document_page_idx").on(table.documentId, table.pageNumber)]);
+
+export const extractedFacts = pgTable("extracted_facts", {
+  id: serial("id").primaryKey(),
+  organizationId: integer("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  documentId: integer("document_id").notNull().references(() => documents.id, { onDelete: "cascade" }),
+  projectId: integer("project_id").references(() => projects.id, { onDelete: "set null" }),
+  entityType: varchar("entity_type", { length: 100 }).notNull(),
+  fieldName: varchar("field_name", { length: 100 }).notNull(),
+  valueJson: jsonb("value_json").notNull(),
+  sourcePage: integer("source_page").notNull(),
+  sourceSection: varchar("source_section", { length: 255 }),
+  evidenceExcerpt: text("evidence_excerpt").notNull(),
+  confidence: decimal("confidence", { precision: 5, scale: 4 }).notNull(),
+  provenanceKind: provenanceKindEnum("provenance_kind").default("fuente").notNull(),
+  validationStatus: validationStatusEnum("validation_status").default("pendiente_revision").notNull(),
+  createdBy: integer("created_by").references(() => users.id, { onDelete: "set null" }),
+  reviewedBy: integer("reviewed_by").references(() => users.id, { onDelete: "set null" }),
+  reviewedAt: timestamp("reviewed_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [
+  index("extracted_facts_document_idx").on(table.documentId),
+  index("extracted_facts_project_idx").on(table.projectId),
+]);
+
+export const dataQualityIssues = pgTable("data_quality_issues", {
+  id: serial("id").primaryKey(),
+  organizationId: integer("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  documentId: integer("document_id").notNull().references(() => documents.id, { onDelete: "cascade" }),
+  sourcePage: integer("source_page"),
+  category: varchar("category", { length: 100 }).notNull(),
+  severity: issueSeverityEnum("severity").default("advertencia").notNull(),
+  description: text("description").notNull(),
+  originalValue: text("original_value"),
+  status: varchar("status", { length: 30 }).default("abierta").notNull(),
+  resolution: text("resolution"),
+  resolvedBy: integer("resolved_by").references(() => users.id, { onDelete: "set null" }),
+  resolvedAt: timestamp("resolved_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [index("data_quality_issues_document_idx").on(table.documentId)]);
 
 export const historicalPrices = pgTable("historical_prices", {
   id: serial("id").primaryKey(),
@@ -256,6 +331,9 @@ export const historicalPrices = pgTable("historical_prices", {
   currency: varchar("currency", { length: 3 }).default("CLP").notNull(),
   region: varchar("region", { length: 100 }),
   source: varchar("source", { length: 500 }).notNull(),
+  sourceDocumentId: integer("source_document_id").references(() => documents.id, { onDelete: "set null" }),
+  sourcePage: integer("source_page"),
+  validationStatus: validationStatusEnum("validation_status").default("aprobado").notNull(),
   observedAt: timestamp("observed_at").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (table) => [

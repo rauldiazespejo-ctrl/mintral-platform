@@ -1,4 +1,5 @@
 import { TRPCError } from "@trpc/server";
+import { createHash } from "node:crypto";
 import JSZip from "jszip";
 import mammoth from "mammoth";
 import { extractText, getDocumentProxy } from "unpdf";
@@ -12,10 +13,27 @@ const MAX_PDF_PAGES = 500;
 
 export type ExtractedDocument = {
   content: string;
+  pages: string[];
   sourceType: "application/pdf" | "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
   sourceSize: number;
   pageCount: number | null;
+  checksumSha256: string;
+  detectedClassification: "publico" | "interno" | "confidencial" | "desconocido";
 };
+
+function detectClassification(content: string): ExtractedDocument["detectedClassification"] {
+  // Use explicit document markings near the cover/header. Section titles such as
+  // "Confidencialidad" describe contractual duties and are not classifications.
+  const header = content.slice(0, 2_000);
+  if (/\b(?:documento\s+)?confidencial\b|\bconfidential\b/i.test(header)) return "confidencial";
+  if (/internal\s*\/\s*interno|uso interno|clasificaci[oó]n\s*:?\s*intern[oa]/i.test(header)) return "interno";
+  if (/documento p[uú]blico|public document|clasificaci[oó]n\s*:?\s*p[uú]blic[oa]/i.test(header)) return "publico";
+  return "desconocido";
+}
+
+function checksum(bytes: Buffer) {
+  return createHash("sha256").update(bytes).digest("hex");
+}
 
 function decodeBase64(value: string) {
   if (!value || value.length > MAX_BASE64_CHARS || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(value)) {
@@ -28,8 +46,12 @@ function decodeBase64(value: string) {
   return bytes;
 }
 
+function normalizeExtractedText(value: string) {
+  return value.replaceAll("\u0000", "").replace(/[ \t]+\n/g, "\n").trim();
+}
+
 function cleanExtractedText(value: string) {
-  const content = value.replaceAll("\u0000", "").replace(/[ \t]+\n/g, "\n").trim();
+  const content = normalizeExtractedText(value);
   if (!content) throw new TRPCError({ code: "BAD_REQUEST", message: "El documento no contiene texto extraíble; los PDF escaneados requieren OCR" });
   if (content.length > MAX_DOCUMENT_TEXT) {
     throw new TRPCError({ code: "PAYLOAD_TOO_LARGE", message: "El texto extraído supera 200.000 caracteres" });
@@ -46,8 +68,18 @@ async function extractPdf(bytes: Buffer): Promise<ExtractedDocument> {
     if (document.numPages > MAX_PDF_PAGES) {
       throw new TRPCError({ code: "PAYLOAD_TOO_LARGE", message: "El PDF supera el máximo de 500 páginas" });
     }
-    const result = await extractText(document, { mergePages: true });
-    return { content: cleanExtractedText(result.text), sourceType: "application/pdf", sourceSize: bytes.length, pageCount: result.totalPages };
+    const result = await extractText(document);
+    const pages = result.text.map(normalizeExtractedText);
+    const content = cleanExtractedText(pages.join("\n\n"));
+    return {
+      content,
+      pages,
+      sourceType: "application/pdf",
+      sourceSize: bytes.length,
+      pageCount: result.totalPages,
+      checksumSha256: checksum(bytes),
+      detectedClassification: detectClassification(content),
+    };
   } finally {
     await document.destroy();
   }
@@ -74,11 +106,15 @@ async function assertSafeDocx(bytes: Buffer) {
 async function extractDocx(bytes: Buffer): Promise<ExtractedDocument> {
   await assertSafeDocx(bytes);
   const result = await mammoth.extractRawText({ buffer: bytes });
+  const content = cleanExtractedText(result.value);
   return {
-    content: cleanExtractedText(result.value),
+    content,
+    pages: [content],
     sourceType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     sourceSize: bytes.length,
     pageCount: null,
+    checksumSha256: checksum(bytes),
+    detectedClassification: detectClassification(content),
   };
 }
 

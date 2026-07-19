@@ -25,6 +25,8 @@ describe("binary document extraction", () => {
   it("extracts text and page metadata from a real PDF", async () => {
     const result = await extractUploadedDocument({ fileName: "contrato.pdf", mimeType: "application/pdf", base64: await pdfBase64() });
     expect(result).toMatchObject({ sourceType: "application/pdf", pageCount: 2 });
+    expect(result.pages).toHaveLength(2);
+    expect(result.checksumSha256).toMatch(/^[a-f0-9]{64}$/);
     expect(result.content).toContain("Contrato Mintral 2026");
     expect(result.content).toContain("Requisitos tecnicos y comerciales");
   });
@@ -36,6 +38,8 @@ describe("binary document extraction", () => {
       base64: await docxBase64(),
     });
     expect(result).toMatchObject({ sourceType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", pageCount: null });
+    expect(result.pages).toHaveLength(1);
+    expect(result.checksumSha256).toMatch(/^[a-f0-9]{64}$/);
     expect(result.content).toContain("Plan de ejecución minera");
     expect(result.content).toContain("Control documental validado");
   });

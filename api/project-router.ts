@@ -13,13 +13,13 @@ const projectInput = z.object({
   name: z.string().min(1).max(255),
   client: z.string().max(255).optional(),
   description: z.string().max(5000).optional(),
-  type: z.enum(["superficie", "subterranea", "industrial", "obra_civil"]).default("superficie"),
+  type: z.enum(["superficie", "subterranea", "industrial", "obra_civil"]).optional(),
   status: z.enum(["borrador", "en_revision", "enviado", "ganado", "perdido", "archivado"]).default("borrador"),
   region: z.string().max(255).optional(),
   comuna: z.string().max(255).optional(),
   altitud: z.string().max(255).optional(),
   distanciaSantiago: z.string().max(255).optional(),
-  turno: z.enum(["7x7", "5x2", "4x3", "14x14"]).default("7x7"),
+  turno: z.enum(["7x7", "5x2", "4x3", "14x14"]).optional(),
   montoTotal: decimalInput.optional(),
   costoReal: decimalInput.optional(),
   fechaLimite: dateInput.optional(),
@@ -49,6 +49,8 @@ export const projectRouter = createRouter({
           ...input,
           organizationId: ctx.organizationId,
           createdBy: ctx.user!.unionId,
+          dataStatus: "pendiente_revision",
+          sourceLabel: `Ingreso manual autenticado por ${ctx.user!.unionId}`,
           fechaLimite: input.fechaLimite ? new Date(input.fechaLimite) : undefined,
           fechaInicio: input.fechaInicio ? new Date(input.fechaInicio) : undefined,
         }).returning({ id: projects.id });
@@ -63,6 +65,8 @@ export const projectRouter = createRouter({
         ...row,
         organizationId: ctx.organizationId,
         createdBy: ctx.user!.unionId,
+        dataStatus: "pendiente_revision" as const,
+        sourceLabel: `Importación CSV autenticada por ${ctx.user!.unionId}`,
         fechaLimite: row.fechaLimite ? new Date(row.fechaLimite) : undefined,
         fechaInicio: row.fechaInicio ? new Date(row.fechaInicio) : undefined,
       }))).returning({ id: projects.id });
@@ -122,22 +126,24 @@ export const projectRouter = createRouter({
     const db = getDb();
     const allProjects = await db.select().from(projects).where(inOrganization(ctx.organizationId!));
     const totalPresupuestos = allProjects.length;
-    const totalMonto = allProjects.reduce((sum, p) => {
-      const monto = Number(p.montoTotal ?? 0);
-      return sum + monto;
-    }, 0);
+    const projectsWithAmount = allProjects.filter(p => p.montoTotal !== null);
+    const totalMonto = projectsWithAmount.length > 0
+      ? projectsWithAmount.reduce((sum, p) => sum + Number(p.montoTotal), 0)
+      : null;
     const costTracking = calculateCostTracking(allProjects);
     const enviados = allProjects.filter(p => p.status === "enviado").length;
     const ganados = allProjects.filter(p => p.status === "ganado").length;
     const adjudicados = ganados + allProjects.filter(p => p.status === "perdido").length;
-    const tasaGanancia = adjudicados > 0 ? Math.round((ganados / adjudicados) * 1000) / 10 : 0;
+    const tasaGanancia = adjudicados > 0 ? Math.round((ganados / adjudicados) * 1000) / 10 : null;
 
     return {
       totalPresupuestos,
       totalMonto,
+      proyectosConMonto: projectsWithAmount.length,
       ...costTracking,
       enviados,
       ganados,
+      adjudicados,
       perdidos: allProjects.filter(p => p.status === "perdido").length,
       borradores: allProjects.filter(p => p.status === "borrador").length,
       enRevision: allProjects.filter(p => p.status === "en_revision").length,
