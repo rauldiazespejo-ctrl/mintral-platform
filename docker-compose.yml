@@ -21,6 +21,9 @@ services:
       - KIMI_API_KEY=${KIMI_API_KEY:-}
       - KIMI_API_BASE=${KIMI_API_BASE:-https://api.moonshot.ai/v1}
       - KIMI_MODEL=${KIMI_MODEL:-moonshot-v1-8k}
+      - ADMIN_EMAIL=${ADMIN_EMAIL:-}
+      - ADMIN_NAME=${ADMIN_NAME:-Administrador Mintral}
+      - ADMIN_PASSWORD_HASH=${ADMIN_PASSWORD_HASH:-}
       - APP_ID=${APP_ID:?APP_ID is required}
       - KIMI_CLIENT_SECRET=${KIMI_CLIENT_SECRET:?KIMI_CLIENT_SECRET is required}
       - KIMI_AUTH_URL=${KIMI_AUTH_URL:?KIMI_AUTH_URL is required}
