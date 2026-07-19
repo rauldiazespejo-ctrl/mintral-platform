@@ -60,7 +60,7 @@ export default function GanttBar({ item, startDate, dayWidth, onClick }: GanttBa
             {width > 80 && (
               <span
                 className="absolute inset-0 flex items-center px-2 text-[11px] font-medium truncate select-none"
-                style={{ color: '#0a0a0a' }}
+                style={{ color: '#090d0f' }}
               >
                 {item.nombre}
               </span>
@@ -69,11 +69,11 @@ export default function GanttBar({ item, startDate, dayWidth, onClick }: GanttBa
         </TooltipTrigger>
         <TooltipContent
           side="top"
-          className="bg-[#111111] border border-[#1f1f1f] text-[#ededed] text-xs p-2 max-w-[240px]"
+          className="bg-[#131a1e] border border-[#2a353a] text-[#edf1f2] text-xs p-2 max-w-[240px]"
         >
           <p className="font-medium">{item.nombre}</p>
-          <p className="text-[#666666] mt-0.5">{item.responsable || 'Sin responsable'}</p>
-          <p className="text-[#666666]">
+          <p className="text-[#748188] mt-0.5">{item.responsable || 'Sin responsable'}</p>
+          <p className="text-[#748188]">
             {item.fechaInicio} → {item.fechaLimite}
           </p>
           <p className="mt-1" style={{ color }}>

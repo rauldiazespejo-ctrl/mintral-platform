@@ -1,16 +1,9 @@
 export default function Footer() {
   return (
     <footer
-      className="flex items-center justify-center shrink-0"
-      style={{
-        height: '36px',
-        background: 'transparent',
-        borderTop: '1px solid #1f1f1f',
-      }}
+      className="flex h-9 shrink-0 items-center justify-center border-t border-[#2a353a]/70 bg-[#090d0f]/50"
     >
-      <span className="text-[12px]" style={{ color: '#666666' }}>
-        Mintral v2.1
-      </span>
+      <span className="font-mono text-[9px] uppercase tracking-[0.16em] text-[#5f6d73]">Mintral · Control de estimaciones · v2.1</span>
     </footer>
   )
 }

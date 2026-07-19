@@ -25,15 +25,15 @@ export default function CategoryGroup({
       {/* Header */}
       <button
         onClick={onToggle}
-        className="w-full flex items-center gap-2 py-2 px-3 bg-[#0e0e0e] border-b border-[#1f1f1f] transition-colors hover:bg-[#141414]"
+        className="w-full flex items-center gap-2 py-2 px-3 bg-[#101619] border-b border-[#2a353a] transition-colors hover:bg-[#141414]"
       >
         {isOpen ? (
-          <ChevronDown className="w-3.5 h-3.5 text-[#666666] shrink-0" strokeWidth={1.5} />
+          <ChevronDown className="w-3.5 h-3.5 text-[#748188] shrink-0" strokeWidth={1.5} />
         ) : (
-          <ChevronRight className="w-3.5 h-3.5 text-[#666666] shrink-0" strokeWidth={1.5} />
+          <ChevronRight className="w-3.5 h-3.5 text-[#748188] shrink-0" strokeWidth={1.5} />
         )}
-        <span className="text-sm font-medium text-[#ededed]">{title}</span>
-        <span className="text-xs text-[#666666] ml-1">
+        <span className="text-sm font-medium text-[#edf1f2]">{title}</span>
+        <span className="text-xs text-[#748188] ml-1">
           {completed}/{count} completados
         </span>
         {delayed > 0 && (

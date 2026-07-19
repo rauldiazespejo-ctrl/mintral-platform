@@ -41,17 +41,17 @@ export default function TaskDetailDrawer({ item, isOpen, onClose, onEdit, onDele
         className="fixed top-0 right-0 h-full z-50 transition-transform duration-300 ease-out flex flex-col"
         style={{
           width: 'min(400px, 100vw)',
-          background: '#111111',
-          borderLeft: '1px solid #1f1f1f',
+          background: '#131a1e',
+          borderLeft: '1px solid #2a353a',
           transform: isOpen ? 'translateX(0)' : 'translateX(100%)',
         }}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-[#1f1f1f] shrink-0">
-          <h2 className="font-medium text-[#ededed] text-sm truncate pr-4">{item.nombre}</h2>
+        <div className="flex items-center justify-between px-5 py-4 border-b border-[#2a353a] shrink-0">
+          <h2 className="font-medium text-[#edf1f2] text-sm truncate pr-4">{item.nombre}</h2>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg hover:bg-[#1f1f1f] transition-colors text-[#666666] hover:text-[#ededed]"
+            className="p-1.5 rounded-lg hover:bg-[#2a353a] transition-colors text-[#748188] hover:text-[#edf1f2]"
           >
             <X className="w-4 h-4" strokeWidth={1.5} />
           </button>
@@ -63,7 +63,7 @@ export default function TaskDetailDrawer({ item, isOpen, onClose, onEdit, onDele
           <div className="flex items-center gap-2">
             <span
               className="text-xs font-medium px-2.5 py-1 rounded-md"
-              style={{ background: '#1f1f1f', color: '#a1a1a1' }}
+              style={{ background: '#2a353a', color: '#aeb9be' }}
             >
               {TIPO_DOCUMENTO_LABELS[item.tipoDocumento]}
             </span>
@@ -80,23 +80,23 @@ export default function TaskDetailDrawer({ item, isOpen, onClose, onEdit, onDele
 
           {/* Fechas */}
           <div className="space-y-3">
-            <h3 className="text-xs font-medium text-[#666666] uppercase tracking-wider flex items-center gap-1.5">
+            <h3 className="text-xs font-medium text-[#748188] uppercase tracking-wider flex items-center gap-1.5">
               <Calendar className="w-3.5 h-3.5" strokeWidth={1.5} />
               Fechas
             </h3>
             <div className="grid grid-cols-2 gap-3">
-              <div className="bg-[#0e0e0e] rounded-lg p-3 border border-[#1f1f1f]">
-                <p className="text-[10px] text-[#666666] uppercase">Inicio</p>
-                <p className="text-sm text-[#ededed] font-medium mt-0.5">{formatDate(item.fechaInicio)}</p>
+              <div className="bg-[#101619] rounded-lg p-3 border border-[#2a353a]">
+                <p className="text-[10px] text-[#748188] uppercase">Inicio</p>
+                <p className="text-sm text-[#edf1f2] font-medium mt-0.5">{formatDate(item.fechaInicio)}</p>
               </div>
-              <div className="bg-[#0e0e0e] rounded-lg p-3 border border-[#1f1f1f]">
-                <p className="text-[10px] text-[#666666] uppercase">Límite</p>
-                <p className="text-sm text-[#ededed] font-medium mt-0.5">{formatDate(item.fechaLimite)}</p>
+              <div className="bg-[#101619] rounded-lg p-3 border border-[#2a353a]">
+                <p className="text-[10px] text-[#748188] uppercase">Límite</p>
+                <p className="text-sm text-[#edf1f2] font-medium mt-0.5">{formatDate(item.fechaLimite)}</p>
               </div>
             </div>
             {item.fechaCompletado && (
-              <div className="bg-[#0e0e0e] rounded-lg p-3 border border-[#1f1f1f]">
-                <p className="text-[10px] text-[#666666] uppercase">Completado</p>
+              <div className="bg-[#101619] rounded-lg p-3 border border-[#2a353a]">
+                <p className="text-[10px] text-[#748188] uppercase">Completado</p>
                 <p className="text-sm font-medium mt-0.5" style={{ color: '#4ade80' }}>
                   {formatDate(item.fechaCompletado)}
                 </p>
@@ -106,25 +106,25 @@ export default function TaskDetailDrawer({ item, isOpen, onClose, onEdit, onDele
 
           {/* Responsable */}
           <div className="space-y-3">
-            <h3 className="text-xs font-medium text-[#666666] uppercase tracking-wider flex items-center gap-1.5">
+            <h3 className="text-xs font-medium text-[#748188] uppercase tracking-wider flex items-center gap-1.5">
               <User className="w-3.5 h-3.5" strokeWidth={1.5} />
               Responsable
             </h3>
-            <div className="flex items-center gap-3 bg-[#0e0e0e] rounded-lg p-3 border border-[#1f1f1f]">
+            <div className="flex items-center gap-3 bg-[#101619] rounded-lg p-3 border border-[#2a353a]">
               <div
                 className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-medium shrink-0"
-                style={{ background: 'rgba(212,163,115,0.15)', color: '#d4a373' }}
+                style={{ background: 'rgba(200,117,61,0.15)', color: '#c8753d' }}
               >
                 {item.responsable
                   ? item.responsable.split(' ').map((n) => n[0]).join('')
                   : '?'}
               </div>
               <div className="min-w-0">
-                <p className="text-sm text-[#ededed] font-medium truncate">
+                <p className="text-sm text-[#edf1f2] font-medium truncate">
                   {item.responsable || 'Sin asignar'}
                 </p>
                 {item.responsableEmail && (
-                  <p className="text-xs text-[#666666] truncate">{item.responsableEmail}</p>
+                  <p className="text-xs text-[#748188] truncate">{item.responsableEmail}</p>
                 )}
               </div>
             </div>
@@ -132,14 +132,14 @@ export default function TaskDetailDrawer({ item, isOpen, onClose, onEdit, onDele
 
           {/* Progreso */}
           <div className="space-y-3">
-            <h3 className="text-xs font-medium text-[#666666] uppercase tracking-wider flex items-center gap-1.5">
+            <h3 className="text-xs font-medium text-[#748188] uppercase tracking-wider flex items-center gap-1.5">
               <FileText className="w-3.5 h-3.5" strokeWidth={1.5} />
               Progreso
             </h3>
-            <div className="bg-[#0e0e0e] rounded-lg p-3 border border-[#1f1f1f]">
+            <div className="bg-[#101619] rounded-lg p-3 border border-[#2a353a]">
               <div className="flex items-center justify-between mb-2">
-                <span className="text-xs text-[#a1a1a1]">{item.progresoPorcentaje}% completado</span>
-                <span className="text-xs text-[#666666]">{item.etapa}</span>
+                <span className="text-xs text-[#aeb9be]">{item.progresoPorcentaje}% completado</span>
+                <span className="text-xs text-[#748188]">{item.etapa}</span>
               </div>
               <ProgressBar value={item.progresoPorcentaje} height="h-2" />
             </div>
@@ -148,19 +148,19 @@ export default function TaskDetailDrawer({ item, isOpen, onClose, onEdit, onDele
           {/* Notas */}
           {item.notas && (
             <div className="space-y-3">
-              <h3 className="text-xs font-medium text-[#666666] uppercase tracking-wider flex items-center gap-1.5">
+              <h3 className="text-xs font-medium text-[#748188] uppercase tracking-wider flex items-center gap-1.5">
                 <MessageSquare className="w-3.5 h-3.5" strokeWidth={1.5} />
                 Notas
               </h3>
-              <div className="bg-[#0e0e0e] rounded-lg p-3 border border-[#1f1f1f]">
-                <p className="text-xs text-[#a1a1a1] leading-relaxed">{item.notas}</p>
+              <div className="bg-[#101619] rounded-lg p-3 border border-[#2a353a]">
+                <p className="text-xs text-[#aeb9be] leading-relaxed">{item.notas}</p>
               </div>
             </div>
           )}
 
           {/* Activity Log */}
           <div className="space-y-3">
-            <h3 className="text-xs font-medium text-[#666666] uppercase tracking-wider flex items-center gap-1.5">
+            <h3 className="text-xs font-medium text-[#748188] uppercase tracking-wider flex items-center gap-1.5">
               <Activity className="w-3.5 h-3.5" strokeWidth={1.5} />
               Historial
             </h3>
@@ -168,23 +168,23 @@ export default function TaskDetailDrawer({ item, isOpen, onClose, onEdit, onDele
               {(activityQuery.data ?? []).map((log) => (
                 <div
                   key={log.id}
-                  className="flex items-start gap-2.5 bg-[#0e0e0e] rounded-lg p-3 border border-[#1f1f1f]"
+                  className="flex items-start gap-2.5 bg-[#101619] rounded-lg p-3 border border-[#2a353a]"
                 >
                   <div
                     className="w-6 h-6 rounded-full flex items-center justify-center text-[9px] font-medium shrink-0 mt-0.5"
-                    style={{ background: 'rgba(212,163,115,0.15)', color: '#d4a373' }}
+                    style={{ background: 'rgba(200,117,61,0.15)', color: '#c8753d' }}
                   >
                     {(log.usuario ?? 'S').slice(0, 2).toUpperCase()}
                   </div>
                   <div className="min-w-0">
-                    <p className="text-xs text-[#ededed]">
+                    <p className="text-xs text-[#edf1f2]">
                       <span className="font-medium">{log.usuario ?? 'Sistema'}</span>{' '}
-                      <span className="text-[#a1a1a1]">{log.accion}</span>
+                      <span className="text-[#aeb9be]">{log.accion}</span>
                       {log.descripcion && (
-                        <span className="font-medium" style={{ color: '#d4a373' }}> {log.descripcion}</span>
+                        <span className="font-medium" style={{ color: '#c8753d' }}> {log.descripcion}</span>
                       )}
                     </p>
-                    <p className="text-[10px] text-[#666666] mt-0.5">{new Date(log.createdAt).toLocaleString('es-CL')}</p>
+                    <p className="text-[10px] text-[#748188] mt-0.5">{new Date(log.createdAt).toLocaleString('es-CL')}</p>
                   </div>
                 </div>
               ))}
@@ -192,8 +192,8 @@ export default function TaskDetailDrawer({ item, isOpen, onClose, onEdit, onDele
           </div>
         </div>
 
-        <div className="flex gap-2 px-5 py-4 border-t border-[#1f1f1f] shrink-0">
-          <button onClick={() => onEdit(item)} className="flex-1 inline-flex items-center justify-center gap-2 rounded-lg border border-[#1f1f1f] px-3 py-2 text-sm text-[#ededed] hover:bg-[#1f1f1f]">
+        <div className="flex gap-2 px-5 py-4 border-t border-[#2a353a] shrink-0">
+          <button onClick={() => onEdit(item)} className="flex-1 inline-flex items-center justify-center gap-2 rounded-lg border border-[#2a353a] px-3 py-2 text-sm text-[#edf1f2] hover:bg-[#2a353a]">
             <Pencil className="w-4 h-4" /> Editar
           </button>
           <button onClick={() => onDelete(item)} className="flex-1 inline-flex items-center justify-center gap-2 rounded-lg bg-red-950/40 px-3 py-2 text-sm text-red-400 hover:bg-red-950/70">

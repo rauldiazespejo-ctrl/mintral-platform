@@ -19,7 +19,14 @@ const AiPredict = lazy(() => import('./pages/AiPredict'))
 
 export default function App() {
   return (
-    <Suspense fallback={<div className="p-6 text-sm text-muted-foreground">Cargando…</div>}>
+    <Suspense fallback={
+      <div className="flex min-h-screen items-center justify-center bg-[#090d0f]">
+        <div className="flex items-center gap-3 font-mono text-xs uppercase tracking-[0.18em] text-[#748188]">
+          <span className="h-2 w-2 animate-pulse rounded-full bg-[#c8753d]" />
+          Calibrando instrumentos
+        </div>
+      </div>
+    }>
     <Routes>
       <Route element={<Layout />}>
         <Route path="/" element={<Home />} />

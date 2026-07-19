@@ -17,34 +17,24 @@ export default function Layout() {
     setSidebarCollapsed((prev) => !prev)
   }, [])
 
-  if (isLoading) return <div className="min-h-screen bg-[#0a0a0a] p-6 text-sm text-[#a1a1a1]">Validando sesión…</div>
+  if (isLoading) return <div className="min-h-screen grid place-items-center bg-[#090d0f]"><div className="metal-panel rounded-xl px-6 py-5 text-sm text-[#aeb9be]"><span className="mr-3 inline-block size-2 animate-pulse rounded-full bg-[#c8753d]" />Validando sesión segura…</div></div>
   if (!isAuthenticated) return null
 
   return (
-    <div
-      className="flex min-h-[100dvh]"
-      style={{ background: '#0a0a0a' }}
-    >
+    <div className="app-shell flex min-h-[100dvh]">
       <div className="hidden md:block">
         <Sidebar collapsed={sidebarCollapsed} onToggle={toggleSidebar} />
       </div>
 
       <header
-        className="md:hidden fixed top-0 left-0 right-0 z-30 h-14 flex items-center px-4"
+        className="md:hidden fixed top-0 left-0 right-0 z-30 h-14 flex items-center px-4 bg-[rgba(9,13,15,0.9)] backdrop-blur-xl border-b border-[#2a353a]"
         style={{
-          background: 'rgba(10,10,10,0.95)',
-          backdropFilter: 'blur(12px) saturate(180%)',
-          WebkitBackdropFilter: 'blur(12px) saturate(180%)',
-          borderBottom: '1px solid #1f1f1f',
+          WebkitBackdropFilter: 'blur(18px) saturate(150%)',
         }}
       >
         <div className="flex items-center gap-2.5">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" className="shrink-0">
-            <path d="M4 20L8 8L12 14L16 4L20 20H4Z" stroke="#d4a373" strokeWidth="1.5" strokeLinejoin="round" fill="rgba(212,163,115,0.15)"/>
-          </svg>
-          <h1 className="text-[15px] font-semibold tracking-tight" style={{ color: '#ededed' }}>
-            Mintral
-          </h1>
+          <div className="grid size-8 place-items-center rounded-md border border-[#c8753d]/40 bg-[#c8753d]/10 font-display text-lg font-bold text-[#df9664]">M</div>
+          <div><h1 className="font-display text-lg font-bold uppercase leading-none tracking-[0.08em] text-[#edf1f2]">Mintral</h1><p className="font-mono text-[8px] uppercase tracking-[0.18em] text-[#748188]">Control minero</p></div>
         </div>
       </header>
 
@@ -57,7 +47,7 @@ export default function Layout() {
         <Navbar />
 
         <main className="flex-1 overflow-x-hidden pt-14 md:pt-0 pb-20 md:pb-0">
-          <div className="p-4 md:p-6">
+          <div className="app-content">
             <Outlet />
           </div>
         </main>

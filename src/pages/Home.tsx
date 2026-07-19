@@ -95,11 +95,11 @@ function parseMonto(montoTotal: string | null | undefined): number {
 function getStatusBadgeClass(status: string) {
   switch (status) {
     case 'Ganado': return 'bg-success-bg text-success'
-    case 'Enviado': return 'bg-[#d4a373]/15 text-[#d4a373]'
+    case 'Enviado': return 'bg-[#c8753d]/15 text-[#c8753d]'
     case 'En Revisión': return 'bg-warning-bg text-warning'
     case 'Borrador': return 'bg-info-bg text-info'
     case 'Perdido': return 'bg-error-bg text-error'
-    default: return 'bg-[#111111] text-[#a1a1a1]'
+    default: return 'bg-[#131a1e] text-[#aeb9be]'
   }
 }
 
@@ -108,7 +108,7 @@ function getAlertSeverityClasses(severity: string) {
     case 'critical': return { border: 'border-l-error', badge: 'bg-error-bg text-error', dot: 'bg-error' }
     case 'warning': return { border: 'border-l-warning', badge: 'bg-warning-bg text-warning', dot: 'bg-warning' }
     case 'info': return { border: 'border-l-info', badge: 'bg-info-bg text-info', dot: 'bg-info' }
-    default: return { border: 'border-l-[#1a1a1a]', badge: 'bg-[#111111] text-[#a1a1a1]', dot: 'bg-[#666666]' }
+    default: return { border: 'border-l-[#1d272c]', badge: 'bg-[#131a1e] text-[#aeb9be]', dot: 'bg-[#748188]' }
   }
 }
 
@@ -116,10 +116,10 @@ function getActivityDotColor(type: string) {
   switch (type) {
     case 'created': return 'bg-info'
     case 'updated': return 'bg-warning'
-    case 'sent': return 'bg-[#d4a373]'
+    case 'sent': return 'bg-[#c8753d]'
     case 'won': return 'bg-success'
     case 'alert': return 'bg-error'
-    default: return 'bg-[#666666]'
+    default: return 'bg-[#748188]'
   }
 }
 
@@ -141,13 +141,13 @@ function formatRelativeTime(date: Date | string): string {
 function CustomTooltip({ active, payload, label }: { active?: boolean; payload?: Array<{ name: string; value: number; color: string }>; label?: string }) {
   if (!active || !payload || !payload.length) return null
   return (
-    <div className="bg-[#171717] border-[#1f1f1f] rounded-lg px-3 py-2.5 shadow-lg">
-      <p className="text-caption text-[#666666] mb-1.5">{label}</p>
+    <div className="bg-[#1a2328] border-[#2a353a] rounded-lg px-3 py-2.5 shadow-lg">
+      <p className="text-caption text-[#748188] mb-1.5">{label}</p>
       {payload.map((entry, i) => (
         <div key={i} className="flex items-center gap-2 text-body-sm">
           <span className="w-2 h-2 rounded-full" style={{ backgroundColor: entry.color }} />
-          <span className="text-[#a1a1a1]">{entry.name}:</span>
-          <span className="font-mono text-[#ededed]">
+          <span className="text-[#aeb9be]">{entry.name}:</span>
+          <span className="font-mono text-[#edf1f2]">
             $ {entry.value.toLocaleString('es-CL')}M
           </span>
         </div>
@@ -192,8 +192,8 @@ function KPICard({
             <Icon className={cn('w-5 h-5', iconColor)} strokeWidth={1.5} />
           </div>
         </div>
-        <p className="text-overline text-[#666666] uppercase tracking-widest mb-1.5">{label}</p>
-        <p className="text-mono-lg text-[#ededed] font-mono mb-1">{displayValue}</p>
+        <p className="text-overline text-[#748188] uppercase tracking-widest mb-1.5">{label}</p>
+        <p className="text-mono-lg text-[#edf1f2] font-mono mb-1">{displayValue}</p>
         <div className="flex items-center gap-1.5">
           <TrendIcon className={cn('w-3.5 h-3.5', trendColor)} strokeWidth={2} />
           <span className={cn('text-caption font-medium', trendColor)}>{trend}</span>
@@ -265,10 +265,10 @@ export default function Home() {
   /* ─── Project Status Data (for stacked bar) ─── */
   const projectStatusData = useMemo(() => {
     if (!projects) return [
-      { status: 'Borrador', count: 0, color: '#3b82f6' },
-      { status: 'En Revisión', count: 0, color: '#d4a373' },
-      { status: 'Enviado', count: 0, color: '#d4a373' },
-      { status: 'Ganado', count: 0, color: '#10b981' },
+      { status: 'Borrador', count: 0, color: '#4d91b3' },
+      { status: 'En Revisión', count: 0, color: '#c8753d' },
+      { status: 'Enviado', count: 0, color: '#c8753d' },
+      { status: 'Ganado', count: 0, color: '#3f8c87' },
       { status: 'Perdido', count: 0, color: '#ef4444' },
     ]
     const groups: Record<string, number> = {}
@@ -278,10 +278,10 @@ export default function Home() {
     })
     const statusOrder = ['Borrador', 'En Revisión', 'Enviado', 'Ganado', 'Perdido']
     const colors: Record<string, string> = {
-      Borrador: '#3b82f6',
-      'En Revisión': '#d4a373',
-      Enviado: '#d4a373',
-      Ganado: '#10b981',
+      Borrador: '#4d91b3',
+      'En Revisión': '#c8753d',
+      Enviado: '#c8753d',
+      Ganado: '#3f8c87',
       Perdido: '#ef4444',
     }
     return statusOrder.map(s => ({
@@ -297,7 +297,7 @@ export default function Home() {
   }, [projects])
 
   const budgetTypeData = useMemo(() => {
-    const colors = { superficie: '#d4a373', subterranea: '#3b82f6', industrial: '#10b981', obra_civil: '#8b5cf6' }
+    const colors = { superficie: '#c8753d', subterranea: '#4d91b3', industrial: '#3f8c87', obra_civil: '#8b5cf6' }
     return Object.entries(TYPE_MAP).map(([type, name]) => ({
       name,
       value: (projects ?? []).filter((project) => project.type === type).length,
@@ -386,7 +386,7 @@ export default function Home() {
     <div className="space-y-4 md:space-y-6">
       {/* ─── Section 1: Hero Banner ─── */}
       <FadeIn>
-        <div className="relative rounded-xl overflow-hidden border-[#1f1f1f]">
+        <div className="metal-panel relative overflow-hidden rounded-xl border border-[#2a353a]">
           {/* Background pattern */}
           <div
             className="absolute inset-0 opacity-5 pointer-events-none"
@@ -396,37 +396,34 @@ export default function Home() {
 
           <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 md:gap-6 p-4 md:p-7 lg:px-8">
             <div>
-              <p className="text-overline text-[#d4a373] uppercase tracking-widest mb-2">
-                Panel de Control
+              <p className="mb-3 font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-[#df9664]">
+                Mesa de control · {currentDate.charAt(0).toUpperCase() + currentDate.slice(1)}
               </p>
-              <h1 className="text-display text-[#ededed] mb-2">
-                Bienvenido, {userName}!
+              <h1 className="mb-3 max-w-2xl font-display text-display uppercase text-[#edf1f2]">
+                Control de estimaciones
               </h1>
-              <p className="text-body text-[#a1a1a1]">
-                {currentDate.charAt(0).toUpperCase() + currentDate.slice(1)}
-              </p>
-              <p className="text-body-sm text-[#a1a1a1] mt-1">
-                Tienes {stats?.totalPresupuestos ?? 0} proyectos registrados y {stats?.enRevision ?? 0} en revisión.
+              <p className="max-w-xl text-body text-[#aeb9be]">
+                {userName}, tiene {stats?.totalPresupuestos ?? 0} proyectos registrados y {stats?.enRevision ?? 0} decisiones pendientes de revisión.
               </p>
             </div>
             <div className="flex flex-wrap gap-3">
               <Link
                 to="/proyectos"
-                className="inline-flex items-center gap-2 text-white px-5 py-2.5 rounded-lg text-body font-semibold hover:opacity-90 transition-all duration-200"
+                className="btn-primary"
               >
                 <Plus className="w-4 h-4" strokeWidth={2} />
                 Nuevo Proyecto
               </Link>
               <Link
                 to="/presupuesto"
-                className="inline-flex items-center gap-2 bg-[#171717] text-[#ededed] border-[#1f1f1f] px-5 py-2.5 rounded-lg text-body font-medium hover:bg-[#111111] transition-all duration-200"
+                className="btn-secondary"
               >
                 <FilePlus className="w-4 h-4" strokeWidth={1.5} />
                 Nuevo Presupuesto
               </Link>
               <Link
                 to="/ia/pliegos"
-                className="inline-flex items-center gap-2 bg-[#171717] text-[#ededed] border-[#1f1f1f] px-5 py-2.5 rounded-lg text-body font-medium hover:bg-[#111111] transition-all duration-200"
+                className="btn-secondary"
               >
                 <ScanEye className="w-4 h-4" strokeWidth={1.5} />
                 Analizar Pliego
@@ -440,24 +437,24 @@ export default function Home() {
       <div ref={kpiRef} className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 md:gap-6">
         <KPICard
           icon={FileSpreadsheet}
-          iconBg="bg-[#d4a373]/15"
-          iconColor="text-[#d4a373]"
+          iconBg="bg-[#c8753d]/15"
+          iconColor="text-[#c8753d]"
           label="Proyectos registrados"
           displayValue={budgetCount}
           trend={`${stats?.enRevision ?? 0} en revisión`}
-          trendColor="text-[#a1a1a1]"
+          trendColor="text-[#aeb9be]"
           trendIcon={FileSpreadsheet}
           delay={0}
         />
 
         <KPICard
           icon={Banknote}
-          iconBg="bg-[#d4a373]/15"
-          iconColor="text-[#d4a373]"
+          iconBg="bg-[#c8753d]/15"
+          iconColor="text-[#c8753d]"
           label="Monto en Licitaciones"
           displayValue={bidAmount}
           trend={costTrackingTrend}
-          trendColor={(costVariance ?? 0) > 0 ? 'text-warning' : 'text-[#a1a1a1]'}
+          trendColor={(costVariance ?? 0) > 0 ? 'text-warning' : 'text-[#aeb9be]'}
           trendIcon={Banknote}
           delay={0.05}
         />
@@ -469,17 +466,17 @@ export default function Home() {
           label="Tasa de Ganancia"
           displayValue={winRate}
           trend={`${stats?.ganados ?? 0} proyectos ganados`}
-          trendColor="text-[#a1a1a1]"
+          trendColor="text-[#aeb9be]"
           trendIcon={Target}
           delay={0.1}
         >
-          <div className="w-full h-1 bg-[#111111] rounded-full mt-3 overflow-hidden">
+          <div className="w-full h-1 bg-[#131a1e] rounded-full mt-3 overflow-hidden">
             <motion.div
               initial={{ width: 0 }}
               animate={{ width: `${stats?.tasaGanancia ?? 0}%` }}
               transition={{ duration: 1, delay: 0.3, ease: enterEase }}
               className="h-full rounded-full"
-              style={{ background: 'linear-gradient(90deg, #3b82f6, #d4a373)' }}
+              style={{ background: 'linear-gradient(90deg, #4d91b3, #c8753d)' }}
             />
           </div>
         </KPICard>
@@ -499,7 +496,7 @@ export default function Home() {
             {priceAlertsData.slice(0, 2).map((alert) => (
               <div key={alert.id} className="flex items-center gap-2 text-caption truncate">
                 <span className="w-1.5 h-1.5 rounded-full bg-error shrink-0" />
-                <span className="text-[#a1a1a1] truncate">{alert.title}</span>
+                <span className="text-[#aeb9be] truncate">{alert.title}</span>
               </div>
             ))}
           </div>
@@ -513,10 +510,10 @@ export default function Home() {
           <div className="dashboard-card">
             <div className="flex items-center justify-between mb-6">
               <div>
-                <h2 className="text-h2 text-[#ededed]">Evolución de Presupuestos</h2>
-                <p className="text-caption text-[#666666] mt-1">Montos por mes de creación y estado actual</p>
+                <h2 className="text-h2 text-[#edf1f2]">Evolución de Presupuestos</h2>
+                <p className="text-caption text-[#748188] mt-1">Montos por mes de creación y estado actual</p>
               </div>
-              <div className="flex items-center gap-1 bg-[#0a0a0a] rounded-lg p-1">
+              <div className="flex items-center gap-1 bg-[#090d0f] rounded-lg p-1">
                 {(['3M', '6M', '12M', 'ALL'] as const).map((range) => (
                   <button
                     key={range}
@@ -524,8 +521,8 @@ export default function Home() {
                     className={cn(
                       'px-3 py-1.5 rounded-md text-caption font-medium transition-all',
                       timeRange === range
-                        ? 'bg-[#171717] text-[#d4a373] border-b-2 border-[#d4a373]'
-                        : 'text-[#a1a1a1] hover:text-[#ededed] hover:bg-[#171717]'
+                        ? 'bg-[#1a2328] text-[#c8753d] border-b-2 border-[#c8753d]'
+                        : 'text-[#aeb9be] hover:text-[#edf1f2] hover:bg-[#1a2328]'
                     )}
                   >
                     {range === 'ALL' ? 'TODO' : range}
@@ -538,15 +535,15 @@ export default function Home() {
                 <AreaChart data={budgetEvolutionData} margin={{ top: 5, right: 10, left: -10, bottom: 0 }}>
                   <defs>
                     <linearGradient id="areaAmber" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#d4a373" stopOpacity={0.15} />
-                      <stop offset="100%" stopColor="#d4a373" stopOpacity={0} />
+                      <stop offset="0%" stopColor="#c8753d" stopOpacity={0.15} />
+                      <stop offset="100%" stopColor="#c8753d" stopOpacity={0} />
                     </linearGradient>
                     <linearGradient id="areaEmerald" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#10b981" stopOpacity={0.15} />
-                      <stop offset="100%" stopColor="#10b981" stopOpacity={0} />
+                      <stop offset="0%" stopColor="#3f8c87" stopOpacity={0.15} />
+                      <stop offset="100%" stopColor="#3f8c87" stopOpacity={0} />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="4 4" stroke="#171717" vertical={false} />
+                  <CartesianGrid strokeDasharray="4 4" stroke="#1a2328" vertical={false} />
                   <XAxis dataKey="month" tick={{ fontSize: 12, fill: '#5a6d8a' }} axisLine={false} tickLine={false} />
                   <YAxis
                     tick={{ fontSize: 12, fill: '#5a6d8a' }}
@@ -559,7 +556,7 @@ export default function Home() {
                     type="monotone"
                     dataKey="enviados"
                     name="Presupuestos Enviados"
-                    stroke="#d4a373"
+                    stroke="#c8753d"
                     strokeWidth={2}
                     fill="url(#areaAmber)"
                   />
@@ -567,7 +564,7 @@ export default function Home() {
                     type="monotone"
                     dataKey="ganados"
                     name="Presupuestos Ganados"
-                    stroke="#10b981"
+                    stroke="#3f8c87"
                     strokeWidth={2}
                     fill="url(#areaEmerald)"
                   />
@@ -578,11 +575,11 @@ export default function Home() {
             <div className="flex items-center justify-center gap-4 md:gap-6 mt-4">
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-chart-amber" />
-                <span className="text-caption text-[#a1a1a1]">Presupuestos Enviados</span>
+                <span className="text-caption text-[#aeb9be]">Presupuestos Enviados</span>
               </div>
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-chart-emerald" />
-                <span className="text-caption text-[#a1a1a1]">Presupuestos Ganados</span>
+                <span className="text-caption text-[#aeb9be]">Presupuestos Ganados</span>
               </div>
             </div>
           </div>
@@ -592,8 +589,8 @@ export default function Home() {
         <FadeIn delay={0.15} className="xl:col-span-4">
           <div className="dashboard-card">
             <div className="mb-4">
-              <h2 className="text-h2 text-[#ededed]">Por Tipo de Faena</h2>
-              <p className="text-caption text-[#666666] mt-1">Distribución actual</p>
+              <h2 className="text-h2 text-[#edf1f2]">Por Tipo de Faena</h2>
+              <p className="text-caption text-[#748188] mt-1">Distribución actual</p>
             </div>
             <div className="h-[200px] relative">
               <ResponsiveContainer width="100%" height="100%">
@@ -617,8 +614,8 @@ export default function Home() {
               </ResponsiveContainer>
               {/* Center label */}
               <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                <span className="text-mono-lg text-[#ededed] font-mono">{totalProjects}</span>
-                <span className="text-caption text-[#666666]">proyectos</span>
+                <span className="text-mono-lg text-[#edf1f2] font-mono">{totalProjects}</span>
+                <span className="text-caption text-[#748188]">proyectos</span>
               </div>
             </div>
             {/* Legend */}
@@ -627,9 +624,9 @@ export default function Home() {
                 <div key={item.name} className="flex items-center justify-between">
                   <div className="flex items-center gap-2.5">
                     <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: item.color }} />
-                    <span className="text-body-sm text-[#a1a1a1]">{item.name}</span>
+                    <span className="text-body-sm text-[#aeb9be]">{item.name}</span>
                   </div>
-                  <span className="text-body-sm font-mono text-[#ededed]">{item.value} ({totalProjects ? Math.round((item.value / totalProjects) * 100) : 0}%)</span>
+                  <span className="text-body-sm font-mono text-[#edf1f2]">{item.value} ({totalProjects ? Math.round((item.value / totalProjects) * 100) : 0}%)</span>
                 </div>
               ))}
             </div>
@@ -644,10 +641,10 @@ export default function Home() {
           <div className="dashboard-card">
             <div className="flex items-center justify-between mb-6">
               <div>
-                <h2 className="text-h2 text-[#ededed]">Estimado vs. Costo Real</h2>
-                <p className="text-caption text-[#666666] mt-1">Ocho mayores proyectos; el costo real sólo aparece cuando fue registrado</p>
+                <h2 className="text-h2 text-[#edf1f2]">Estimado vs. Costo Real</h2>
+                <p className="text-caption text-[#748188] mt-1">Ocho mayores proyectos; el costo real sólo aparece cuando fue registrado</p>
               </div>
-              <Link to="/proyectos" className="flex items-center gap-2 bg-[#0a0a0a] border-[#1f1f1f] px-3 py-1.5 rounded-lg text-body-sm text-[#a1a1a1] hover:bg-[#171717] transition-colors">
+              <Link to="/proyectos" className="flex items-center gap-2 bg-[#090d0f] border-[#2a353a] px-3 py-1.5 rounded-lg text-body-sm text-[#aeb9be] hover:bg-[#1a2328] transition-colors">
                 Todos los proyectos
                 <ChevronRight className="w-4 h-4" />
               </Link>
@@ -655,7 +652,7 @@ export default function Home() {
             <div className="h-[260px]">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={projectAmountData} margin={{ top: 5, right: 10, left: -10, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="4 4" stroke="#171717" vertical={false} />
+                  <CartesianGrid strokeDasharray="4 4" stroke="#1a2328" vertical={false} />
                   <XAxis dataKey="proyecto" tick={{ fontSize: 11, fill: '#5a6d8a' }} axisLine={false} tickLine={false} />
                   <YAxis
                     tick={{ fontSize: 12, fill: '#5a6d8a' }}
@@ -664,8 +661,8 @@ export default function Home() {
                     tickFormatter={(v) => `${Number(v).toLocaleString('es-CL')}M`}
                   />
                   <Tooltip content={<CustomTooltip />} />
-                  <Bar dataKey="estimado" name="Estimado" fill="#d4a373" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="real" name="Costo real" fill="#3b82f6" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="estimado" name="Estimado" fill="#c8753d" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="real" name="Costo real" fill="#4d91b3" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -676,8 +673,8 @@ export default function Home() {
         <FadeIn delay={0.15} className="xl:col-span-4">
           <div className="dashboard-card">
             <div className="mb-4">
-              <h2 className="text-h2 text-[#ededed]">Estado de Proyectos</h2>
-              <p className="text-caption text-[#666666] mt-1">Resumen general</p>
+              <h2 className="text-h2 text-[#edf1f2]">Estado de Proyectos</h2>
+              <p className="text-caption text-[#748188] mt-1">Resumen general</p>
             </div>
             {/* Stacked bar */}
             <div className="h-10 rounded-full overflow-hidden flex mb-5">
@@ -698,16 +695,16 @@ export default function Home() {
                 <div key={item.status} className="flex items-center justify-between">
                   <div className="flex items-center gap-2.5">
                     <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: item.color }} />
-                    <span className="text-body-sm text-[#a1a1a1]">{item.status}</span>
+                    <span className="text-body-sm text-[#aeb9be]">{item.status}</span>
                   </div>
-                  <span className="text-body-sm font-mono font-medium text-[#ededed] bg-[#171717] px-2 py-0.5 rounded-md">
+                  <span className="text-body-sm font-mono font-medium text-[#edf1f2] bg-[#1a2328] px-2 py-0.5 rounded-md">
                     {item.count}
                   </span>
                 </div>
               ))}
             </div>
-            <div className="mt-4 pt-4 border-t-[#1f1f1f]">
-              <p className="text-body-sm text-[#666666] text-center">{totalProjects} proyectos en total</p>
+            <div className="mt-4 pt-4 border-t-[#2a353a]">
+              <p className="text-body-sm text-[#748188] text-center">{totalProjects} proyectos en total</p>
             </div>
           </div>
         </FadeIn>
@@ -719,13 +716,13 @@ export default function Home() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
             <div className="flex items-center gap-3">
               <div className="relative">
-                <Bell className="w-5 h-5 text-[#ededed]" strokeWidth={1.5} />
+                <Bell className="w-5 h-5 text-[#edf1f2]" strokeWidth={1.5} />
                 <span className="absolute -top-0.5 -right-0.5 w-2 h-2 bg-error rounded-full" />
               </div>
-              <h2 className="text-h2 text-[#ededed]">Alertas de Precios</h2>
+              <h2 className="text-h2 text-[#edf1f2]">Alertas de Precios</h2>
             </div>
             <div className="flex items-center gap-3">
-              <div className="flex items-center gap-1 bg-[#0a0a0a] rounded-lg p-1">
+              <div className="flex items-center gap-1 bg-[#090d0f] rounded-lg p-1">
                 {(['Todas', 'Críticas', 'Advertencias'] as const).map((filter) => (
                   <button
                     key={filter}
@@ -733,8 +730,8 @@ export default function Home() {
                     className={cn(
                       'px-3 py-1.5 rounded-md text-caption font-medium transition-all',
                       alertFilter === filter
-                        ? 'bg-[#171717] text-[#d4a373]'
-                        : 'text-[#a1a1a1] hover:text-[#ededed] hover:bg-[#171717]'
+                        ? 'bg-[#1a2328] text-[#c8753d]'
+                        : 'text-[#aeb9be] hover:text-[#edf1f2] hover:bg-[#1a2328]'
                     )}
                   >
                     {filter}
@@ -756,7 +753,7 @@ export default function Home() {
                   transition={{ duration: 0.3, delay: i * 0.08, ease: enterEase }}
                   whileHover={{ y: -2, boxShadow: '0 8px 32px rgba(0,0,0,0.3)' }}
                   className={cn(
-                    'flex-shrink-0 w-[280px] bg-[#0a0a0a] border-[#1f1f1f] rounded-lg p-4 border-l-[3px] snap-start transition-all duration-200',
+                    'flex-shrink-0 w-[280px] bg-[#090d0f] border-[#2a353a] rounded-lg p-4 border-l-[3px] snap-start transition-all duration-200',
                     classes.border
                   )}
                 >
@@ -764,16 +761,16 @@ export default function Home() {
                     <span className={cn('badge-default', classes.badge)}>
                       {alert.severity === 'alta' ? 'Crítica' : alert.severity === 'media' ? 'Advertencia' : 'Info'}
                     </span>
-                    <span className="text-caption text-[#666666]">{formatRelativeTime(alert.createdAt)}</span>
+                    <span className="text-caption text-[#748188]">{formatRelativeTime(alert.createdAt)}</span>
                   </div>
-                  <p className="text-body-sm font-medium text-[#ededed] mb-1">{alert.resourceName}</p>
-                  <p className="text-caption text-[#a1a1a1] mb-3">{alert.message}</p>
+                  <p className="text-body-sm font-medium text-[#edf1f2] mb-1">{alert.resourceName}</p>
+                  <p className="text-caption text-[#aeb9be] mb-3">{alert.message}</p>
                   <div className="flex items-center gap-2 mb-2.5">
-                    <span className="font-mono text-caption text-[#666666] line-through">{alert.previousPrice}</span>
-                    <ArrowRight className="w-3 h-3 text-[#666666]" />
+                    <span className="font-mono text-caption text-[#748188] line-through">{alert.previousPrice}</span>
+                    <ArrowRight className="w-3 h-3 text-[#748188]" />
                     <span className="font-mono text-caption text-error font-medium">{alert.currentPrice}</span>
                   </div>
-                  <button disabled={resolveAlert.isPending} onClick={async () => { try { await resolveAlert.mutateAsync({ id: alert.id }); await utils.alerts.list.invalidate(); toast.success('Alerta resuelta'); } catch (error) { toast.error(error instanceof Error ? error.message : 'No fue posible resolver la alerta'); } }} className="text-caption text-[#d4a373] hover:text-[#d4a373]-light disabled:opacity-50 flex items-center gap-1 transition-colors">
+                  <button disabled={resolveAlert.isPending} onClick={async () => { try { await resolveAlert.mutateAsync({ id: alert.id }); await utils.alerts.list.invalidate(); toast.success('Alerta resuelta'); } catch (error) { toast.error(error instanceof Error ? error.message : 'No fue posible resolver la alerta'); } }} className="text-caption text-[#c8753d] hover:text-[#c8753d]-light disabled:opacity-50 flex items-center gap-1 transition-colors">
                     Marcar resuelta <ArrowRight className="w-3 h-3" />
                   </button>
                 </motion.div>
@@ -789,10 +786,10 @@ export default function Home() {
         <FadeIn delay={0.1} className="xl:col-span-8">
           <div className="dashboard-card">
             <div className="flex items-center justify-between mb-5">
-              <h2 className="text-h2 text-[#ededed]">Proyectos Activos</h2>
+              <h2 className="text-h2 text-[#edf1f2]">Proyectos Activos</h2>
               <Link
                 to="/proyectos"
-                className="text-caption text-[#d4a373] hover:text-[#d4a373]-light flex items-center gap-1 transition-colors"
+                className="text-caption text-[#c8753d] hover:text-[#c8753d]-light flex items-center gap-1 transition-colors"
               >
                 Ver todos <ArrowRight className="w-3.5 h-3.5" />
               </Link>
@@ -800,20 +797,20 @@ export default function Home() {
             <div className="overflow-x-auto">
               <table className="w-full">
                 <thead>
-                  <tr className="bg-[#111111] border-b-[#1f1f1f]">
-                    <th className="text-left text-overline text-[#666666] uppercase tracking-widest px-4 py-3 font-semibold">
+                  <tr className="bg-[#131a1e] border-b-[#2a353a]">
+                    <th className="text-left text-overline text-[#748188] uppercase tracking-widest px-4 py-3 font-semibold">
                       Proyecto
                     </th>
-                    <th className="text-left text-overline text-[#666666] uppercase tracking-widest px-4 py-3 font-semibold w-[120px]">
+                    <th className="text-left text-overline text-[#748188] uppercase tracking-widest px-4 py-3 font-semibold w-[120px]">
                       Tipo
                     </th>
-                    <th className="text-left text-overline text-[#666666] uppercase tracking-widest px-4 py-3 font-semibold w-[100px]">
+                    <th className="text-left text-overline text-[#748188] uppercase tracking-widest px-4 py-3 font-semibold w-[100px]">
                       Estado
                     </th>
-                    <th className="text-right text-overline text-[#666666] uppercase tracking-widest px-4 py-3 font-semibold w-[140px]">
+                    <th className="text-right text-overline text-[#748188] uppercase tracking-widest px-4 py-3 font-semibold w-[140px]">
                       Monto
                     </th>
-                    <th className="text-right text-overline text-[#666666] uppercase tracking-widest px-4 py-3 font-semibold w-[100px]">
+                    <th className="text-right text-overline text-[#748188] uppercase tracking-widest px-4 py-3 font-semibold w-[100px]">
                       Límite
                     </th>
                   </tr>
@@ -825,18 +822,18 @@ export default function Home() {
                       initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ duration: 0.2, delay: i * 0.04, ease: enterEase }}
-                      className="border-b border-[#1f1f1f] last:border-0 hover:bg-[#171717] transition-colors group"
+                      className="border-b border-[#2a353a] last:border-0 hover:bg-[#1a2328] transition-colors group"
                     >
                       <td className="px-4 py-3">
                         <div>
-                          <p className="text-body-sm font-medium text-[#ededed] group-hover:text-[#d4a373] transition-colors">
+                          <p className="text-body-sm font-medium text-[#edf1f2] group-hover:text-[#c8753d] transition-colors">
                             {project.name}
                           </p>
-                          <p className="text-caption text-[#666666]">{project.client}</p>
+                          <p className="text-caption text-[#748188]">{project.client}</p>
                         </div>
                       </td>
                       <td className="px-4 py-3">
-                        <span className="text-body-sm text-[#a1a1a1]">{project.type}</span>
+                        <span className="text-body-sm text-[#aeb9be]">{project.type}</span>
                       </td>
                       <td className="px-4 py-3">
                         <span className={cn('inline-block text-caption font-semibold uppercase px-2.5 py-1 rounded-md', getStatusBadgeClass(project.status))}>
@@ -844,12 +841,12 @@ export default function Home() {
                         </span>
                       </td>
                       <td className="px-4 py-3 text-right">
-                        <span className="font-mono text-body-sm text-[#ededed]">
+                        <span className="font-mono text-body-sm text-[#edf1f2]">
                           {formatCLP(project.monto)}
                         </span>
                       </td>
                       <td className="px-4 py-3 text-right">
-                        <span className="text-caption text-[#666666]">{project.limite}</span>
+                        <span className="text-caption text-[#748188]">{project.limite}</span>
                       </td>
                     </motion.tr>
                   ))}
@@ -863,7 +860,7 @@ export default function Home() {
         <FadeIn delay={0.15} className="xl:col-span-4">
           <div className="dashboard-card">
             <div className="flex items-center justify-between mb-5">
-              <h2 className="text-h2 text-[#ededed]">Actividad Reciente</h2>
+              <h2 className="text-h2 text-[#edf1f2]">Actividad Reciente</h2>
             </div>
             <div className="space-y-0">
               {activityData.map((item, i) => (
@@ -876,15 +873,15 @@ export default function Home() {
                 >
                   {/* Timeline line */}
                   {i < activityData.length - 1 && (
-                    <div className="absolute left-[3px] top-5 bottom-0 w-px bg-[#111111]" />
+                    <div className="absolute left-[3px] top-5 bottom-0 w-px bg-[#131a1e]" />
                   )}
                   {/* Dot */}
                   <div className={cn('w-2 h-2 rounded-full mt-2 shrink-0', getActivityDotColor(item.type))} />
                   {/* Content */}
                   <div className={cn('pb-5', i === activityData.length - 1 && 'pb-0')}>
-                    <p className="text-body-sm text-[#ededed]">{item.action}</p>
-                    <p className="text-caption text-[#a1a1a1] mt-0.5">{item.target}</p>
-                    <p className="text-caption text-[#666666] mt-1">{item.time}</p>
+                    <p className="text-body-sm text-[#edf1f2]">{item.action}</p>
+                    <p className="text-caption text-[#aeb9be] mt-0.5">{item.target}</p>
+                    <p className="text-caption text-[#748188] mt-1">{item.time}</p>
                   </div>
                 </motion.div>
               ))}
