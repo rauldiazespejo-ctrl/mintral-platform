@@ -61,6 +61,8 @@ Variables principales:
 | `KIMI_API_KEY` | Credencial Moonshot de respaldo |
 | `KIMI_API_BASE` | Endpoint Moonshot independiente de `KIMI_OPEN_URL` |
 | `OPENAI_API_KEY` | Credencial OpenAI opcional |
+| `ADMIN_EMAIL` | Correo del propietario para el acceso local |
+| `ADMIN_PASSWORD_HASH` | Contraseña scrypt del propietario; nunca se almacena texto plano |
 
 En producción, las URLs OAuth y el callback deben usar HTTPS, `CORS_ORIGIN` no admite `*` y no existen secretos predeterminados.
 

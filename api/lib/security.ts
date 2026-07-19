@@ -35,6 +35,20 @@ export const aiRateLimit = rateLimiter({
   },
 })
 
+export const authRateLimit = rateLimiter({
+  windowMs: 15 * 60 * 1000,
+  limit: 8,
+  standardHeaders: true,
+  keyGenerator: (c) => c.req.header('cf-connecting-ip') || c.req.header('x-real-ip') || 'anonymous',
+  handler: (c) => {
+    auditLogger.warn({ path: c.req.path, msg: 'Authentication rate limit exceeded' })
+    return c.json(
+      { success: false, error: 'Demasiados intentos. Intente nuevamente en 15 minutos.', code: 'AUTH_RATE_LIMIT' },
+      429
+    )
+  },
+})
+
 /* ------------------------------------------------------------------ */
 /*  Security Headers (Helmet-like)                                    */
 /* ------------------------------------------------------------------ */

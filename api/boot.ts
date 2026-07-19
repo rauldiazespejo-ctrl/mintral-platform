@@ -6,9 +6,10 @@ import { appRouter } from "./router";
 import { createContext } from "./context";
 import { env } from "./lib/env";
 import { createOAuthCallbackHandler, createOAuthStartHandler } from "./kimi/auth";
+import { createAuthConfigHandler, createLocalLoginHandler } from "./local-auth";
 import { Paths } from "@contracts/constants";
 import health from "./routes/health";
-import { securityHeaders, corsMiddleware, correlationId, requestLogger, validateContentType, generalRateLimit, aiRateLimit, globalErrorHandler } from "./lib/security";
+import { securityHeaders, corsMiddleware, correlationId, requestLogger, validateContentType, generalRateLimit, aiRateLimit, authRateLimit, globalErrorHandler } from "./lib/security";
 
 const app = new Hono<{ Bindings: HttpBindings }>();
 
@@ -27,6 +28,9 @@ app.use(bodyLimit({ maxSize: 50 * 1024 * 1024 }));
 app.route("/", health);
 
 // OAuth callback
+app.get(Paths.authConfig, createAuthConfigHandler());
+app.use(Paths.localLogin, authRateLimit);
+app.post(Paths.localLogin, createLocalLoginHandler());
 app.get(Paths.oauthStart, createOAuthStartHandler());
 app.get(Paths.oauthCallback, createOAuthCallbackHandler());
 
