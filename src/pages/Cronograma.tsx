@@ -224,15 +224,15 @@ export default function Cronograma() {
       {/* ─── Header ─── */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-lg font-semibold text-[#ededed]">Cronograma de Documentación</h1>
-          <p className="text-xs text-[#666666] mt-0.5">
+          <h1 className="text-lg font-semibold text-[#edf1f2]">Cronograma de Documentación</h1>
+          <p className="text-xs text-[#748188] mt-0.5">
             Seguimiento de elaboración, revisión y aprobación
           </p>
         </div>
         <select
           value={effectiveProjectId ?? ''}
           onChange={(event) => setSelectedProjectId(Number(event.target.value))}
-          className="bg-[#111] border border-[#1f1f1f] rounded-lg px-3 py-2 text-xs text-[#ededed]"
+          className="bg-[#111] border border-[#2a353a] rounded-lg px-3 py-2 text-xs text-[#edf1f2]"
           disabled={!projectsQuery.data?.length}
           aria-label="Proyecto del cronograma"
         >
@@ -242,7 +242,7 @@ export default function Cronograma() {
           onClick={handleNewItem}
           disabled={!effectiveProjectId}
           className="inline-flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-sm text-white transition-all duration-150"
-          style={{ background: '#d4a373' }}
+          style={{ background: '#c8753d' }}
         >
           <Plus className="w-4 h-4" strokeWidth={1.5} />
           Nuevo
@@ -251,33 +251,33 @@ export default function Cronograma() {
 
       {/* ─── Stats ─── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-[#111111] rounded-lg border border-[#1f1f1f] p-3">
-          <p className="text-[10px] text-[#666666] uppercase tracking-wider">Total</p>
-          <p className="text-xl font-semibold text-[#ededed] mt-1">{stats.total}</p>
+        <div className="bg-[#131a1e] rounded-lg border border-[#2a353a] p-3">
+          <p className="text-[10px] text-[#748188] uppercase tracking-wider">Total</p>
+          <p className="text-xl font-semibold text-[#edf1f2] mt-1">{stats.total}</p>
         </div>
         <div
-          className="bg-[#111111] rounded-lg border border-[#1f1f1f] p-3"
+          className="bg-[#131a1e] rounded-lg border border-[#2a353a] p-3"
           style={{ borderLeft: '2px solid #4ade80' }}
         >
-          <p className="text-[10px] text-[#666666] uppercase tracking-wider">Completados</p>
+          <p className="text-[10px] text-[#748188] uppercase tracking-wider">Completados</p>
           <p className="text-xl font-semibold mt-1" style={{ color: '#4ade80' }}>
             {stats.completados}
           </p>
         </div>
         <div
-          className="bg-[#111111] rounded-lg border border-[#1f1f1f] p-3"
-          style={{ borderLeft: '2px solid #d4a373' }}
+          className="bg-[#131a1e] rounded-lg border border-[#2a353a] p-3"
+          style={{ borderLeft: '2px solid #c8753d' }}
         >
-          <p className="text-[10px] text-[#666666] uppercase tracking-wider">En Progreso</p>
-          <p className="text-xl font-semibold mt-1" style={{ color: '#d4a373' }}>
+          <p className="text-[10px] text-[#748188] uppercase tracking-wider">En Progreso</p>
+          <p className="text-xl font-semibold mt-1" style={{ color: '#c8753d' }}>
             {stats.enProgreso}
           </p>
         </div>
         <div
-          className="bg-[#111111] rounded-lg border border-[#1f1f1f] p-3"
+          className="bg-[#131a1e] rounded-lg border border-[#2a353a] p-3"
           style={{ borderLeft: '2px solid #f87171' }}
         >
-          <p className="text-[10px] text-[#666666] uppercase tracking-wider">Atrasados</p>
+          <p className="text-[10px] text-[#748188] uppercase tracking-wider">Atrasados</p>
           <p className="text-xl font-semibold mt-1" style={{ color: '#f87171' }}>
             {stats.atrasados}
           </p>
@@ -289,7 +289,7 @@ export default function Cronograma() {
         <select
           value={filterTipo}
           onChange={(e) => setFilterTipo(e.target.value)}
-          className="h-8 px-3 rounded-lg text-xs font-medium bg-[#111111] border border-[#1f1f1f] text-[#ededed] focus:outline-none focus:border-[#d4a373] cursor-pointer"
+          className="h-8 px-3 rounded-lg text-xs font-medium bg-[#131a1e] border border-[#2a353a] text-[#edf1f2] focus:outline-none focus:border-[#c8753d] cursor-pointer"
         >
           <option value="todos">Todos los tipos</option>
           {tipoOrder.map((t) => (
@@ -301,7 +301,7 @@ export default function Cronograma() {
         <select
           value={filterEstado}
           onChange={(e) => setFilterEstado(e.target.value)}
-          className="h-8 px-3 rounded-lg text-xs font-medium bg-[#111111] border border-[#1f1f1f] text-[#ededed] focus:outline-none focus:border-[#d4a373] cursor-pointer"
+          className="h-8 px-3 rounded-lg text-xs font-medium bg-[#131a1e] border border-[#2a353a] text-[#edf1f2] focus:outline-none focus:border-[#c8753d] cursor-pointer"
         >
           <option value="todos">Todos los estados</option>
           {(['pendiente', 'en_progreso', 'en_revision', 'aprobado', 'completado', 'atrasado'] as EstadoItem[]).map(
@@ -313,24 +313,24 @@ export default function Cronograma() {
           )}
         </select>
         <div className="flex items-center gap-2 flex-1 max-w-xs">
-          <Search className="w-3.5 h-3.5 text-[#666666] shrink-0" strokeWidth={1.5} />
+          <Search className="w-3.5 h-3.5 text-[#748188] shrink-0" strokeWidth={1.5} />
           <input
             type="text"
             value={searchText}
             onChange={(e) => setSearchText(e.target.value)}
             placeholder="Buscar documento o responsable..."
-            className="flex-1 h-8 px-3 rounded-lg text-xs bg-[#111111] border border-[#1f1f1f] text-[#ededed] placeholder:text-[#666666] focus:outline-none focus:border-[#d4a373]"
+            className="flex-1 h-8 px-3 rounded-lg text-xs bg-[#131a1e] border border-[#2a353a] text-[#edf1f2] placeholder:text-[#748188] focus:outline-none focus:border-[#c8753d]"
           />
         </div>
       </div>
 
       {/* ─── Main Area: Task List + Gantt ─── */}
-      <div className="flex flex-col lg:flex-row flex-1 rounded-lg border border-[#1f1f1f] overflow-hidden min-h-0" style={{ background: '#0e0e0e' }}>
+      <div className="flex flex-col lg:flex-row flex-1 rounded-lg border border-[#2a353a] overflow-hidden min-h-0" style={{ background: '#101619' }}>
         {/* LEFT: Task list */}
         <div
           ref={leftScrollRef}
           onScroll={handleLeftScroll}
-          className="w-full lg:w-[300px] shrink-0 overflow-y-auto border-b lg:border-b-0 lg:border-r border-[#1f1f1f]"
+          className="w-full lg:w-[300px] shrink-0 overflow-y-auto border-b lg:border-b-0 lg:border-r border-[#2a353a]"
         >
           {tipoOrder.map((tipo) => {
             const groupItems = grouped[tipo] || [];
@@ -353,13 +353,13 @@ export default function Cronograma() {
                 {groupItems.map((item) => (
                   <div
                     key={item.id}
-                    className="flex items-center gap-2 px-3 py-2 border-b border-[#1f1f1f] hover:bg-[#141414] cursor-pointer transition-colors"
+                    className="flex items-center gap-2 px-3 py-2 border-b border-[#2a353a] hover:bg-[#141414] cursor-pointer transition-colors"
                     style={{ height: `${ROW_HEIGHT}px` }}
                     onClick={() => handleItemClick(item)}
                   >
                     <div className="flex-1 min-w-0">
-                      <p className="text-xs text-[#ededed] font-medium truncate">{item.nombre}</p>
-                      <p className="text-[10px] text-[#666666] truncate">
+                      <p className="text-xs text-[#edf1f2] font-medium truncate">{item.nombre}</p>
+                      <p className="text-[10px] text-[#748188] truncate">
                         {item.responsable || 'Sin responsable'}
                       </p>
                     </div>
@@ -379,14 +379,14 @@ export default function Cronograma() {
         {/* RIGHT: Gantt chart */}
         <div className="flex-1 flex flex-col min-w-0 overflow-x-auto overflow-y-hidden">
           {/* Gantt header */}
-          <div className="shrink-0 overflow-hidden border-b border-[#1f1f1f]" style={{ background: '#0a0a0a' }}>
+          <div className="shrink-0 overflow-hidden border-b border-[#2a353a]" style={{ background: '#090d0f' }}>
             <div className="flex" style={{ width: `${ganttTotalWidth}px` }}>
               {dayColumns.map((d, i) => {
                 const isWknd = isWeekend(d);
                 return (
                   <div
                     key={i}
-                    className="shrink-0 flex flex-col items-center justify-center border-r border-[#1f1f1f]"
+                    className="shrink-0 flex flex-col items-center justify-center border-r border-[#2a353a]"
                     style={{
                       width: `${dayWidth}px`,
                       height: '40px',
@@ -395,13 +395,13 @@ export default function Cronograma() {
                   >
                     <span
                       className="text-[9px] font-medium"
-                      style={{ color: isWknd ? '#333333' : '#666666' }}
+                      style={{ color: isWknd ? '#455259' : '#748188' }}
                     >
                       {d.toLocaleDateString('es-CL', { weekday: 'narrow' })}
                     </span>
                     <span
                       className="text-[10px] font-medium"
-                      style={{ color: isWknd ? '#333333' : '#a1a1a1' }}
+                      style={{ color: isWknd ? '#455259' : '#aeb9be' }}
                     >
                       {d.getDate()}
                     </span>
@@ -430,7 +430,7 @@ export default function Cronograma() {
                   return (
                     <div
                       key={item.id}
-                      className="relative border-b border-[#1f1f1f]"
+                      className="relative border-b border-[#2a353a]"
                       style={{ height: `${ROW_HEIGHT}px` }}
                     >
                       {/* Day grid lines */}
@@ -438,7 +438,7 @@ export default function Cronograma() {
                         {dayColumns.map((d, i) => (
                           <div
                             key={i}
-                            className="shrink-0 border-r border-[#1f1f1f]"
+                            className="shrink-0 border-r border-[#2a353a]"
                             style={{
                               width: `${dayWidth}px`,
                               background: isWeekend(d)
@@ -463,8 +463,8 @@ export default function Cronograma() {
               {/* Empty state at bottom */}
               {filteredItems.length === 0 && (
                 <div className="flex flex-col items-center justify-center py-16">
-                  <CalendarDays className="w-8 h-8 text-[#333333] mb-3" strokeWidth={1.5} />
-                  <p className="text-sm text-[#666666]">No hay documentos que coincidan</p>
+                  <CalendarDays className="w-8 h-8 text-[#455259] mb-3" strokeWidth={1.5} />
+                  <p className="text-sm text-[#748188]">No hay documentos que coincidan</p>
                 </div>
               )}
             </div>
@@ -489,7 +489,7 @@ export default function Cronograma() {
               className="w-2.5 h-2.5 rounded-full shrink-0"
               style={{ background: ESTADO_COLORS[estado] }}
             />
-            <span className="text-[11px] text-[#666666]">{label}</span>
+            <span className="text-[11px] text-[#748188]">{label}</span>
           </div>
         ))}
       </div>

@@ -26,11 +26,11 @@ describe('responsive navigation', () => {
 
   it('opens the mobile menu and navigates to secondary modules', async () => {
     render(<MemoryRouter initialEntries={['/']}><MobileNav /><LocationProbe /></MemoryRouter>);
-    fireEvent.click(screen.getByText('Menu'));
+    fireEvent.click(screen.getByText('Menú'));
     expect(screen.getByText('Cronograma')).toBeTruthy();
     fireEvent.click(screen.getByText('Cronograma'));
     expect(screen.getByTestId('location').textContent).toBe('/cronograma');
-    await waitFor(() => expect(screen.queryByText('Navegacion')).toBeNull());
+    await waitFor(() => expect(screen.queryByText('Herramientas')).toBeNull());
   });
 
   it('uses the authenticated user initials as a configuration link', () => {

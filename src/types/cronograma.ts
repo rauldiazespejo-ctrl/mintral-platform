@@ -44,8 +44,8 @@ export const ESTADO_LABELS: Record<EstadoItem, string> = {
 };
 
 export const ESTADO_COLORS: Record<EstadoItem, string> = {
-  pendiente: '#333333',
-  en_progreso: '#d4a373',
+  pendiente: '#455259',
+  en_progreso: '#c8753d',
   en_revision: '#60a5fa',
   aprobado: '#4ade80',
   rechazado: '#f87171',
@@ -55,7 +55,7 @@ export const ESTADO_COLORS: Record<EstadoItem, string> = {
 
 export const ESTADO_BG_COLORS: Record<EstadoItem, string> = {
   pendiente: 'rgba(102,102,102,0.1)',
-  en_progreso: 'rgba(212,163,115,0.1)',
+  en_progreso: 'rgba(200,117,61,0.1)',
   en_revision: 'rgba(96,165,250,0.1)',
   aprobado: 'rgba(74,222,128,0.1)',
   rechazado: 'rgba(248,113,113,0.1)',

@@ -22,7 +22,7 @@ export default function GanttTodayLine({ startDate, dayWidth }: GanttTodayLinePr
     >
       <span
         className="absolute -top-5 -translate-x-1/2 text-[10px] font-medium whitespace-nowrap"
-        style={{ color: '#d4a373' }}
+        style={{ color: '#c8753d' }}
       >
         Hoy
       </span>
@@ -30,7 +30,7 @@ export default function GanttTodayLine({ startDate, dayWidth }: GanttTodayLinePr
         className="h-full"
         style={{
           width: '1px',
-          borderLeft: '1px dashed #d4a373',
+          borderLeft: '1px dashed #c8753d',
         }}
       />
     </div>

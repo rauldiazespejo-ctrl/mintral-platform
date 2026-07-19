@@ -22,7 +22,7 @@ export default function AlertBadge({ fechaLimite, estado }: AlertBadgeProps) {
 
   if (days > 7) {
     return (
-      <span className="text-[11px]" style={{ color: '#666666' }}>
+      <span className="text-[11px]" style={{ color: '#748188' }}>
         {days} días restantes
       </span>
     );

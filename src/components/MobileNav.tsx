@@ -12,7 +12,7 @@ const mainItems = [
   { label: 'Proyectos', icon: FolderKanban, path: '/proyectos' },
   { label: 'Presupuesto', icon: FileSpreadsheet, path: '/presupuesto' },
   { label: 'IA', icon: Bot, path: '/ai/parse' },
-  { label: 'Menu', icon: Menu, path: '__menu__' },
+  { label: 'Menú', icon: Menu, path: '__menu__' },
 ]
 
 const menuItems = [
@@ -21,10 +21,10 @@ const menuItems = [
   { label: 'IA APU', icon: BrainCircuit, path: '/ai/apu' },
   { label: 'IA Memoria', icon: Database, path: '/ai/memory' },
   { label: 'IA Predict', icon: TrendingUp, path: '/ai/predict' },
-  { label: 'Precios historicos', icon: TrendingUp, path: '/precios-historicos' },
-  { label: 'Parametros', icon: Settings, path: '/parametros' },
+  { label: 'Precios históricos', icon: TrendingUp, path: '/precios-historicos' },
+  { label: 'Parámetros', icon: Settings, path: '/parametros' },
   { label: 'Reportes', icon: FileSearch, path: '/reportes' },
-  { label: 'Configuracion', icon: Settings, path: '/configuracion' },
+  { label: 'Configuración', icon: Settings, path: '/configuracion' },
 ]
 
 export default function MobileNav() {
@@ -41,22 +41,22 @@ export default function MobileNav() {
       <nav
         className="fixed bottom-0 left-0 right-0 z-50 md:hidden"
         style={{
-          background: 'rgba(10,10,10,0.92)',
+          background: 'linear-gradient(180deg, rgba(26,35,40,0.96), rgba(9,13,15,0.98))',
           backdropFilter: 'blur(16px) saturate(180%)',
           WebkitBackdropFilter: 'blur(16px) saturate(180%)',
-          borderTop: '1px solid #1f1f1f',
+          borderTop: '1px solid #2a353a',
         }}
       >
-        <div className="flex items-center justify-around h-16 max-w-lg mx-auto">
+        <div className="flex h-[4.25rem] max-w-lg items-center justify-around mx-auto pb-[env(safe-area-inset-bottom)]">
           {mainItems.map((item) => {
             const active = isActive(item.path)
             const isMenu = item.path === '__menu__'
             const menuActive = menuOpen
             const className = cn(
-              'flex flex-col items-center justify-center gap-0.5 w-16 h-full transition-colors duration-150',
-              isMenu ? menuActive ? 'text-[#d4a373]' : 'text-[#666666]' : active ? 'text-[#d4a373]' : 'text-[#666666]'
+              'relative flex h-full w-16 flex-col items-center justify-center gap-0.5 transition-colors duration-150',
+              isMenu ? menuActive ? 'text-[#c8753d]' : 'text-[#748188]' : active ? 'text-[#c8753d]' : 'text-[#748188]'
             )
-            const content = <><item.icon className="w-5 h-5" strokeWidth={active ? 2.5 : 1.5} /><span className="text-[10px] font-medium">{item.label}</span></>
+            const content = <>{active && <span className="absolute top-0 h-0.5 w-7 bg-gradient-to-r from-transparent via-[#c8753d] to-transparent" />}<item.icon className="w-5 h-5" strokeWidth={active ? 2.2 : 1.5} /><span className="text-[9px] font-semibold">{item.label}</span></>
             if (!isMenu) return <Link key={item.label} to={item.path} onClick={() => setMenuOpen(false)} className={className}>{content}</Link>
             return <button key={item.label} type="button" onClick={() => setMenuOpen(!menuOpen)} className={className}>
               {menuOpen ? <X className="w-5 h-5" strokeWidth={2} /> : <Menu className="w-5 h-5" strokeWidth={1.5} />}
@@ -73,17 +73,17 @@ export default function MobileNav() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: '100%' }}
             transition={{ type: 'spring', damping: 30, stiffness: 300 }}
-            className="fixed inset-x-0 bottom-16 z-40 md:hidden rounded-t-2xl overflow-hidden"
+            className="fixed inset-x-0 bottom-[4.25rem] z-40 md:hidden rounded-t-2xl overflow-hidden"
             style={{
-              background: 'rgba(17,17,17,0.98)',
+              background: 'linear-gradient(145deg, rgba(29,39,44,0.99), rgba(11,16,18,0.99))',
               backdropFilter: 'blur(20px)',
-              borderTop: '1px solid #2a2a2a',
+              borderTop: '1px solid #3a474d',
               maxHeight: '70vh',
             }}
           >
             <div className="p-4 overflow-y-auto">
-              <p className="text-xs font-medium uppercase tracking-wider mb-3 px-2" style={{ color: '#666666' }}>
-                Navegacion
+              <p className="text-xs font-medium uppercase tracking-wider mb-3 px-2" style={{ color: '#748188' }}>
+                Herramientas
               </p>
               <div className="grid grid-cols-2 gap-2">
                 {menuItems.map((item) => {
@@ -95,11 +95,11 @@ export default function MobileNav() {
                       onClick={() => setMenuOpen(false)}
                       className={cn(
                         'flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-medium transition-all duration-150',
-                        active ? 'text-[#d4a373]' : 'text-[#a1a1a1] hover:text-[#ededed]'
+                        active ? 'text-[#c8753d]' : 'text-[#aeb9be] hover:text-[#edf1f2]'
                       )}
                       style={{
-                        background: active ? 'rgba(212,163,115,0.08)' : '#1a1a1a',
-                        border: active ? '1px solid rgba(212,163,115,0.15)' : '1px solid transparent',
+                        background: active ? 'rgba(200,117,61,0.08)' : '#1d272c',
+                        border: active ? '1px solid rgba(200,117,61,0.15)' : '1px solid transparent',
                       }}
                     >
                       <item.icon className="w-4 h-4 shrink-0" strokeWidth={1.5} />
