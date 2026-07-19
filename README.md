@@ -53,7 +53,14 @@ Variables principales:
 | `OAUTH_REDIRECT_URI` | Callback registrado en el proveedor |
 | `SESSION_SECRET` | Secreto independiente de al menos 32 caracteres |
 | `CORS_ORIGIN` | Lista de orígenes permitidos separada por comas |
-| `OPENAI_API_KEY` | Proveedor para las funciones IA |
+| `AI_PROVIDER` | Proveedor IA principal: `zai`, `kimi` u `openai` |
+| `AI_FALLBACK_PROVIDERS` | Proveedores de respaldo separados por comas |
+| `ZAI_API_KEY` | Credencial Z.AI para las funciones IA |
+| `ZAI_API_BASE` | Endpoint general Z.AI; por defecto `https://api.z.ai/api/paas/v4` |
+| `ZAI_MODEL` | Modelo Z.AI; por defecto `glm-5.1` |
+| `KIMI_API_KEY` | Credencial Moonshot de respaldo |
+| `KIMI_API_BASE` | Endpoint Moonshot independiente de `KIMI_OPEN_URL` |
+| `OPENAI_API_KEY` | Credencial OpenAI opcional |
 
 En producción, las URLs OAuth y el callback deben usar HTTPS, `CORS_ORIGIN` no admite `*` y no existen secretos predeterminados.
 

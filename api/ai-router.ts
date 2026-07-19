@@ -1,7 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { authedQuery, createRouter, estimatorProcedure } from "./middleware";
-import { chatCompletion, hasAIKey } from "./lib/ai";
+import { chatCompletion, getAIProviderStatus, hasAIKey } from "./lib/ai";
 import { aiLogger } from "./lib/logger";
 import { findHistoricalPrices } from "./price-router";
 
@@ -75,5 +75,12 @@ export const aiRouter = createRouter({
     return { success: true as const, data, source: "ai" as const, processingTimeMs: Date.now() - startedAt };
   }),
   searchHistoricalPrices: authedQuery.input(z.object({ query: z.string().max(255).optional(), category: z.string().max(100).optional(), region: z.string().max(100).optional(), limit: z.number().int().min(1).max(100).default(20), offset: z.number().int().min(0).default(0) })).query(({ input, ctx }) => findHistoricalPrices({ ...input, organizationId: ctx.organizationId! })),
-  getStats: authedQuery.query(() => ({ providerConfigured: hasAIKey() })),
+  getStats: authedQuery.query(() => {
+    const provider = getAIProviderStatus();
+    return {
+      providerConfigured: provider.configured,
+      provider: provider.primary,
+      fallbackProviders: provider.fallbacks,
+    };
+  }),
 });
