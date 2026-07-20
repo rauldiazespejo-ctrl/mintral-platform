@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.1.0 - Cierre de brechas de licitación
+
+- Bloqueo de reportes incompletos, monedas mixtas y valores ausentes convertidos en cero.
+- Segregación efectiva entre autor y revisor para documentos, hechos, partidas, APU y precios históricos.
+- Revisión granular de hechos y resolución auditable de observaciones críticas.
+- Matriz de cumplimiento, RFI, GO/NO-GO y puertas obligatorias G1, G2 y G3.
+- Expediente controlado generado únicamente después de aprobar G3.
+- OCR local para PDF escaneado y extractor genérico para bases técnicas fuera del formato CDA.
+- Cola persistente de reportes programados con trabajador de producción.
+- Prueba E2E Chromium y despliegue Railway condicionado al CI del mismo commit.
+
 ## 1.0.2 - Security and quality hardening
 
 - Separated OAuth and session secrets, validating issuer, audience and client ID.

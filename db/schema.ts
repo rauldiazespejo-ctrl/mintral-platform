@@ -133,6 +133,9 @@ export const budgetItems = pgTable("budget_items", {
   sourceDocumentId: integer("source_document_id"),
   sourcePage: integer("source_page"),
   validationStatus: validationStatusEnum("validation_status").default("pendiente_revision").notNull(),
+  createdBy: integer("created_by").references(() => users.id, { onDelete: "set null" }),
+  reviewedBy: integer("reviewed_by").references(() => users.id, { onDelete: "set null" }),
+  reviewedAt: timestamp("reviewed_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull().$onUpdate(() => new Date()),
 });
@@ -156,6 +159,9 @@ export const apuResources = pgTable("apu_resources", {
   sourceDocumentId: integer("source_document_id"),
   sourcePage: integer("source_page"),
   validationStatus: validationStatusEnum("validation_status").default("pendiente_revision").notNull(),
+  createdBy: integer("created_by").references(() => users.id, { onDelete: "set null" }),
+  reviewedBy: integer("reviewed_by").references(() => users.id, { onDelete: "set null" }),
+  reviewedAt: timestamp("reviewed_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -333,10 +339,81 @@ export const historicalPrices = pgTable("historical_prices", {
   source: varchar("source", { length: 500 }).notNull(),
   sourceDocumentId: integer("source_document_id").references(() => documents.id, { onDelete: "set null" }),
   sourcePage: integer("source_page"),
-  validationStatus: validationStatusEnum("validation_status").default("aprobado").notNull(),
+  validationStatus: validationStatusEnum("validation_status").default("pendiente_revision").notNull(),
+  createdBy: integer("created_by").references(() => users.id, { onDelete: "set null" }),
+  reviewedBy: integer("reviewed_by").references(() => users.id, { onDelete: "set null" }),
+  reviewedAt: timestamp("reviewed_at"),
   observedAt: timestamp("observed_at").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (table) => [
   index("historical_prices_org_date_idx").on(table.organizationId, table.observedAt),
   index("historical_prices_org_resource_idx").on(table.organizationId, table.resourceName),
 ]);
+
+// ─── Tender control, compliance and approval gates ─────────
+export const tenderControls = pgTable("tender_controls", {
+  id: serial("id").primaryKey(),
+  projectId: integer("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
+  decision: varchar("decision", { length: 20 }).default("pendiente").notNull(),
+  justification: text("justification"),
+  decidedBy: integer("decided_by").references(() => users.id, { onDelete: "set null" }),
+  decidedAt: timestamp("decided_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull().$onUpdate(() => new Date()),
+}, (table) => [uniqueIndex("tender_controls_project_idx").on(table.projectId)]);
+
+export const complianceRequirements = pgTable("compliance_requirements", {
+  id: serial("id").primaryKey(),
+  organizationId: integer("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  projectId: integer("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
+  code: varchar("code", { length: 100 }).notNull(),
+  area: varchar("area", { length: 30 }).notNull(),
+  requirement: text("requirement").notNull(),
+  mandatory: boolean("mandatory").default(true).notNull(),
+  status: validationStatusEnum("status").default("pendiente_revision").notNull(),
+  evidence: text("evidence"),
+  responsible: varchar("responsible", { length: 255 }),
+  dueDate: timestamp("due_date"),
+  sourceDocumentId: integer("source_document_id").references(() => documents.id, { onDelete: "set null" }),
+  sourcePage: integer("source_page"),
+  rfiQuestion: text("rfi_question"),
+  rfiStatus: varchar("rfi_status", { length: 30 }).default("no_requerida").notNull(),
+  rfiResponse: text("rfi_response"),
+  createdBy: integer("created_by").references(() => users.id, { onDelete: "set null" }),
+  reviewedBy: integer("reviewed_by").references(() => users.id, { onDelete: "set null" }),
+  reviewedAt: timestamp("reviewed_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull().$onUpdate(() => new Date()),
+}, (table) => [
+  uniqueIndex("compliance_requirements_project_code_idx").on(table.projectId, table.code),
+  index("compliance_requirements_project_idx").on(table.projectId),
+]);
+
+export const projectGates = pgTable("project_gates", {
+  id: serial("id").primaryKey(),
+  projectId: integer("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
+  gate: varchar("gate", { length: 2 }).notNull(),
+  status: validationStatusEnum("status").default("pendiente_revision").notNull(),
+  notes: text("notes"),
+  reviewedBy: integer("reviewed_by").references(() => users.id, { onDelete: "set null" }),
+  reviewedAt: timestamp("reviewed_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull().$onUpdate(() => new Date()),
+}, (table) => [uniqueIndex("project_gates_project_gate_idx").on(table.projectId, table.gate)]);
+
+export const reportJobs = pgTable("report_jobs", {
+  id: serial("id").primaryKey(),
+  organizationId: integer("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  projectId: integer("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
+  reportType: varchar("report_type", { length: 50 }).default("budget_pdf").notNull(),
+  runAt: timestamp("run_at").notNull(),
+  status: varchar("status", { length: 30 }).default("queued").notNull(),
+  fileName: varchar("file_name", { length: 255 }),
+  mimeType: varchar("mime_type", { length: 100 }),
+  resultBase64: text("result_base64"),
+  errorMessage: text("error_message"),
+  createdBy: integer("created_by").references(() => users.id, { onDelete: "set null" }),
+  startedAt: timestamp("started_at"),
+  completedAt: timestamp("completed_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [index("report_jobs_due_idx").on(table.status, table.runAt)]);

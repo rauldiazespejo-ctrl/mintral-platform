@@ -61,8 +61,28 @@ export function extractTenderFactsLocally(pages: string[]): LocalTenderExtractio
   const facts: FactDraft[] = [];
   const issues: IssueDraft[] = [];
   const fullText = pages.join("\n");
-  if (!/bases t[eé]cnicas|CDA-\d{3}-\d{4}/i.test(fullText)) return { facts, issues };
+  if (!/bases t[eé]cnicas|t[eé]rminos de referencia|especificaciones t[eé]cnicas|solicitud de propuesta|\bRFP\b|CDA-\d{3}-\d{4}/i.test(fullText)) return { facts, issues };
   const add = (fact: FactDraft | null) => { if (fact) facts.push(fact); };
+
+  // Generic, source-preserving rules apply to any supported tender format.
+  // Client-specific rules below only add higher-confidence facts when present.
+  add(findFact(pages, /(?:c[oó]digo|proceso|licitaci[oó]n|RFP)\s*(?:n[°ºo.]|:|-)?\s*([A-Z0-9][A-Z0-9._/-]{3,})/i, "proyecto", "codigo", match => match[1].toUpperCase(), "Identificación", "0.8500"));
+  add(findFact(pages, /(?:nombre del (?:proyecto|servicio)|objeto|servicio)\s*:\s*([^\n]{5,250})/i, "proyecto", "nombre", match => match[1].trim(), "Identificación", "0.8200"));
+  add(findFact(pages, /(?:mandante|cliente|entidad contratante)\s*:\s*([^\n]{3,200})/i, "proyecto", "mandante", match => match[1].trim(), "Identificación", "0.8200"));
+  add(findFact(pages, /(?:duraci[oó]n|plazo contractual)\s*(?:estimad[oa])?\s*(?::|de)?\s*(\d{1,4})\s*(d[ií]as|meses|a[nñ]os)/i, "contrato", "duracion", match => ({ cantidad: Number(match[1]), unidad: match[2].toLowerCase() }), "Plazo", "0.8500"));
+  add(findFact(pages, /(?:fecha (?:l[ií]mite|de cierre|de presentaci[oó]n))\s*:\s*([^\n]{5,100})/i, "proyecto", "fecha_presentacion_original", match => match[1].trim(), "Calendario", "0.8000"));
+  add(findFact(pages, /(?:moneda|currency)\s*:\s*(CLP|USD|EUR|UF)\b/i, "valor_economico", "moneda", match => match[1].toUpperCase(), "Condiciones económicas", "0.9500"));
+  add(findFact(pages, /(?:monto contractual|presupuesto referencial|valor estimado)\s*:\s*(CLP|USD|EUR|UF)?\s*([\d.,]+)/i, "valor_economico", "monto_original", match => ({ moneda: match[1]?.toUpperCase() ?? null, valorOriginal: match[2] }), "Condiciones económicas", "0.8500"));
+
+  let genericRequirementIndex = 0;
+  for (let pageIndex = 0; pageIndex < pages.length && genericRequirementIndex < 100; pageIndex += 1) {
+    const candidates = pages[pageIndex].split(/(?<=[.;])\s+|\n+/).map(value => value.replace(/\s+/g, " ").trim())
+      .filter(value => value.length >= 25 && value.length <= 700 && /\b(deber[aá]n?|obligatorio|se exige|debe contar|ser[aá] requisito)/i.test(value));
+    for (const candidate of candidates.slice(0, 20)) {
+      genericRequirementIndex += 1;
+      facts.push({ entityType: "requisito_general", fieldName: `requisito_${genericRequirementIndex}`, valueJson: candidate, sourcePage: pageIndex + 1, sourceSection: "Obligaciones detectadas", evidenceExcerpt: candidate, confidence: "0.7500" });
+    }
+  }
 
   add(findFact(pages, /CDA-\d{3}-\d{4}/i, "proyecto", "codigo", match => match[0].toUpperCase(), "Portada"));
   add(findFact(
@@ -166,7 +186,13 @@ export function extractTenderFactsLocally(pages: string[]): LocalTenderExtractio
     }
   }
 
-  const missingEconomicFields = ["monto contractual", "precios unitarios", "moneda", "HH cuantificadas", "fecha exacta de inicio"];
+  const missingEconomicFields = [
+    ...(!facts.some(fact => fact.entityType === "valor_economico" && fact.fieldName === "monto_original") ? ["monto contractual"] : []),
+    "precios unitarios",
+    ...(!facts.some(fact => fact.entityType === "valor_economico" && fact.fieldName === "moneda") ? ["moneda"] : []),
+    "HH cuantificadas",
+    ...(!facts.some(fact => fact.fieldName === "fecha_presentacion_original") ? ["fecha exacta de inicio"] : []),
+  ];
   for (const field of missingEconomicFields) {
     issues.push({ category: "dato_no_informado", severity: "informativa", description: `${field}: no informado en la fuente; debe permanecer nulo hasta contar con evidencia autorizada.` });
   }
@@ -183,7 +209,7 @@ export function extractTenderFactsLocally(pages: string[]): LocalTenderExtractio
     if (originalValue) issues.push({ sourcePage: rule.page, category: "consistencia_fuente", severity: "advertencia", description: rule.description, originalValue });
   }
 
-  if (!facts.some(fact => fact.entityType === "valor_economico")) {
+  if (!facts.some(fact => fact.entityType === "valor_economico" && fact.fieldName !== "moneda")) {
     issues.push({ category: "bloqueo_valorizacion", severity: "critica", description: "La fuente no contiene precios, tarifas o moneda verificables. Presupuesto, APU y predicción deben permanecer bloqueados." });
   }
 

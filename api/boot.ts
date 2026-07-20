@@ -69,6 +69,13 @@ if (env.isProduction) {
   const migrationsFolder = process.env.MIGRATIONS_FOLDER ?? "db/migrations-v2";
   await migrate(getDb(), { migrationsFolder });
   console.log(`[db] Migrations applied from ${migrationsFolder}`);
+  const { processDueReportJobs } = await import("./report-router");
+  const processReports = () => processDueReportJobs().then(result => {
+    if (result.claimed) console.log(`[reports] processed=${result.completed} failed=${result.failed}`);
+  }).catch(error => console.error("[reports] queue error", error));
+  void processReports();
+  const reportWorker = setInterval(processReports, 30_000);
+  reportWorker.unref();
 
   const port = parseInt(process.env.PORT || "3000");
   const server = serve({ fetch: app.fetch, port }, () => {
@@ -76,6 +83,7 @@ if (env.isProduction) {
   });
   const shutdown = (signal: string) => {
     console.log(`[server] ${signal} received, shutting down`);
+    clearInterval(reportWorker);
     server.close(() => process.exit(0));
     setTimeout(() => process.exit(1), 10_000).unref();
   };

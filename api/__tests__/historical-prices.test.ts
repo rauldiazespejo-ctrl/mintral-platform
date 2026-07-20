@@ -11,8 +11,7 @@ vi.mock("../queries/connection", () => ({ getDb: () => dbState.db }));
 import { historicalPriceRouter } from "../price-router";
 
 let database: PGlite;
-const user = { id: 1, unionId: "user-1", name: "Usuario", email: null, avatar: null, role: "user" as const, createdAt: new Date(), updatedAt: new Date(), lastSignInAt: new Date() };
-const context = (role: TrpcContext["organizationRole"], organizationId = 1): TrpcContext => ({ req: new Request("https://example.test/api/trpc"), resHeaders: new Headers(), user, organizationId, organizationRole: role });
+const context = (role: TrpcContext["organizationRole"], organizationId = 1, userId = 1): TrpcContext => ({ req: new Request("https://example.test/api/trpc"), resHeaders: new Headers(), user: { id: userId, unionId: `user-${userId}`, name: "Usuario", email: null, avatar: null, role: "user" as const, createdAt: new Date(), updatedAt: new Date(), lastSignInAt: new Date() }, organizationId, organizationRole: role });
 
 beforeAll(async () => {
   database = new PGlite();
@@ -24,7 +23,8 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   await database.exec(`
-    TRUNCATE historical_prices, organizations RESTART IDENTITY CASCADE;
+    TRUNCATE historical_prices, organizations, users RESTART IDENTITY CASCADE;
+    INSERT INTO users (union_id, name) VALUES ('user-1', 'Estimador'), ('user-2', 'Revisor');
     INSERT INTO organizations (name, slug) VALUES ('Mintral', 'mintral'), ('Externa', 'externa');
     INSERT INTO historical_prices (organization_id, resource_name, category, unit, price, region, source, observed_at) VALUES
       (1, 'Acero A36', 'material', 'kg', 1250.50, 'Antofagasta', 'OC-15', '2026-07-01'),
@@ -44,12 +44,15 @@ describe("historical price operations", () => {
 
   it("creates and atomically imports validated prices", async () => {
     const caller = historicalPriceRouter.createCaller(context("estimator"));
-    await expect(caller.create({ resourceName: "Petróleo", category: "combustible", unit: "l", price: "980.25", currency: "clp", source: "Factura 10", observedAt: "2026-07-03" })).resolves.toMatchObject({ currency: "CLP", price: "980.25" });
+    const created = await caller.create({ resourceName: "Petróleo", category: "combustible", unit: "l", price: "980.25", currency: "clp", source: "Factura 10", observedAt: "2026-07-03" });
+    expect(created).toMatchObject({ currency: "CLP", price: "980.25", validationStatus: "pendiente_revision", createdBy: 1 });
     await expect(caller.import({ rows: [
       { resourceName: "Cemento", category: "material", unit: "kg", price: "150.00", currency: "CLP", source: "Proveedor A", observedAt: "2026-06-01" },
       { resourceName: "Operador", category: "mano_obra", unit: "hh", price: "15000.00", currency: "CLP", source: "Contrato colectivo", observedAt: "2026-06-15" },
     ] })).resolves.toEqual({ count: 2 });
     expect(await caller.list({ limit: 100, offset: 0 })).toHaveLength(4);
+    await expect(caller.review({ id: created.id, status: "aprobado" })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(historicalPriceRouter.createCaller(context("reviewer", 1, 2)).review({ id: created.id, status: "aprobado" })).resolves.toMatchObject({ validationStatus: "aprobado", reviewedBy: 2 });
   });
 
   it("restricts writes by role and prevents cross-organization deletion", async () => {

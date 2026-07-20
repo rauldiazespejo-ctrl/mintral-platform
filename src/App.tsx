@@ -16,6 +16,7 @@ const AiParse = lazy(() => import('./pages/AiParse'))
 const AiApu = lazy(() => import('./pages/AiApu'))
 const AiMemory = lazy(() => import('./pages/AiMemory'))
 const AiPredict = lazy(() => import('./pages/AiPredict'))
+const ControlLicitacion = lazy(() => import('./pages/ControlLicitacion'))
 
 export default function App() {
   return (
@@ -33,6 +34,7 @@ export default function App() {
         <Route path="/proyectos" element={<Proyectos />} />
         <Route path="/presupuesto" element={<Presupuesto />} />
         <Route path="/cronograma" element={<Cronograma />} />
+        <Route path="/licitacion" element={<ControlLicitacion />} />
         <Route path="/ia/pliegos" element={<AiParse />} />
         <Route path="/ia/apus" element={<AiApu />} />
         <Route path="/ai/parse" element={<AiParse />} />
