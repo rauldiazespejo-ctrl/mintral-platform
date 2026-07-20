@@ -65,7 +65,6 @@ export function PageSkeleton({ rows = 4 }: PageSkeletonProps) {
     <div className="space-y-3 py-4">
       {Array.from({ length: rows }).map((_, i) => (
         <div
-          // eslint-disable-next-line react/no-array-index-key
           key={i}
           className="flex items-center gap-4 rounded-lg border border-[#2a353a] bg-[#090d0f] p-4 animate-pulse"
         >
