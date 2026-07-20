@@ -26,6 +26,9 @@ app.use(bodyLimit({ maxSize: 50 * 1024 * 1024 }));
 
 // Health checks (no rate limiting)
 app.route("/", health);
+// Also expose health probes under /api so they are reachable in local
+// development, where the Vite dev server only forwards /api/* to Hono.
+app.route("/api", health);
 
 // OAuth callback
 app.get(Paths.authConfig, createAuthConfigHandler());

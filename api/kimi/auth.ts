@@ -45,14 +45,28 @@ async function exchangeAuthCode(
   return resp.json() as Promise<TokenResponse>;
 }
 
-const jwks = jose.createRemoteJWKSet(
-  new URL(`${env.kimiAuthUrl}/api/.well-known/jwks.json`),
-);
+// Lazy initialization: an empty KIMI_AUTH_URL must not crash module loading
+// (which would take down the whole backend in local development). In
+// production env.ts already guarantees a valid HTTPS URL.
+let jwks: ReturnType<typeof jose.createRemoteJWKSet> | null = null;
+
+function getJwks(): ReturnType<typeof jose.createRemoteJWKSet> {
+  if (!jwks) {
+    jwks = jose.createRemoteJWKSet(
+      new URL(`${env.kimiAuthUrl}/api/.well-known/jwks.json`),
+    );
+  }
+  return jwks;
+}
+
+export function oauthConfigured(): boolean {
+  return Boolean(env.kimiAuthUrl && env.appId);
+}
 
 async function verifyAccessToken(
   accessToken: string,
 ): Promise<{ userId: string; clientId: string }> {
-  const { payload } = await jose.jwtVerify(accessToken, jwks);
+  const { payload } = await jose.jwtVerify(accessToken, getJwks());
   const userId = payload.user_id as string;
   const clientId = payload.client_id as string;
   if (!userId) {
@@ -88,6 +102,9 @@ export async function authenticateRequest(headers: Headers) {
 
 export function createOAuthStartHandler() {
   return (c: Context) => {
+    if (!oauthConfigured()) {
+      return c.json({ error: "OAuth no configurado: defina KIMI_AUTH_URL y APP_ID" }, 503);
+    }
     const state = crypto.randomUUID();
     const options = getSessionCookieOptions(c.req.raw.headers);
     setCookie(c, Session.oauthStateCookieName, state, {
@@ -106,6 +123,9 @@ export function createOAuthStartHandler() {
 
 export function createOAuthCallbackHandler() {
   return async (c: Context) => {
+    if (!oauthConfigured()) {
+      return c.json({ error: "OAuth no configurado: defina KIMI_AUTH_URL y APP_ID" }, 503);
+    }
     const code = c.req.query("code");
     const state = c.req.query("state");
     const error = c.req.query("error");

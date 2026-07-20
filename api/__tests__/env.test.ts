@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+// Isolate these tests from the developer's real .env: api/lib/env imports
+// "dotenv/config", which would re-populate variables (e.g. SESSION_SECRET)
+// from the local .env file on every fresh module import and break the
+// "missing variable" scenarios.
+vi.mock("dotenv/config", () => ({}));
+
 describe("production environment validation", () => {
   const configureProduction = () => {
     process.env.NODE_ENV = "production";

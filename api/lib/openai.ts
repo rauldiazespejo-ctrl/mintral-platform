@@ -1,11 +1,19 @@
 import OpenAI from 'openai';
 import { aiLogger } from './logger';
 
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY || '',
-});
+// Lazy initialization: the OpenAI constructor throws when the API key is
+// empty, so a module-level instance would crash the whole backend on import
+// in local development where OPENAI_API_KEY may be unset.
+let client: OpenAI | null = null;
 
-export { openai };
+export function getOpenAI(): OpenAI {
+  if (!client) {
+    client = new OpenAI({
+      apiKey: process.env.OPENAI_API_KEY || '',
+    });
+  }
+  return client;
+}
 
 export function hasOpenAIKey(): boolean {
   return !!process.env.OPENAI_API_KEY && process.env.OPENAI_API_KEY.startsWith('sk-');
@@ -17,7 +25,7 @@ export async function chatCompletion(
   temperature: number = 0.3
 ): Promise<string> {
   try {
-    const response = await openai.chat.completions.create({
+    const response = await getOpenAI().chat.completions.create({
       model: 'gpt-4o-mini',
       messages: [
         { role: 'system', content: systemPrompt },
