@@ -5,7 +5,7 @@ import {
   LayoutDashboard, FolderKanban, FileSpreadsheet, CalendarDays,
   SlidersHorizontal, FileBarChart, Settings,
   ChevronDown, ChevronsLeft, ChevronsRight,
-  FileSearch, BrainCircuit, Database, TrendingUp, Bot,
+  FileSearch, BrainCircuit, Database, TrendingUp, Bot, Zap,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -19,6 +19,7 @@ interface NavItem {
 
 const navItems: NavItem[] = [
   { label: 'Dashboard', icon: LayoutDashboard, path: '/' },
+  { label: 'Cargar Bases', icon: Zap, path: '/cargar' },
   { label: 'Proyectos', icon: FolderKanban, path: '/proyectos' },
   { label: 'Presupuesto', icon: FileSpreadsheet, path: '/presupuesto' },
   { label: 'Cronograma', icon: CalendarDays, path: '/cronograma' },
