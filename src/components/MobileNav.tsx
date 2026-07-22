@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
   LayoutDashboard, FolderKanban, FileSpreadsheet, Bot, Menu, X,
-  FileSearch, BrainCircuit, Database, TrendingUp, CalendarDays, Settings, ClipboardCheck,
+  FileSearch, BrainCircuit, Database, TrendingUp, CalendarDays, Settings, ClipboardCheck, FileUp,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -16,6 +16,7 @@ const mainItems = [
 ]
 
 const menuItems = [
+  { label: 'Cargar bases', icon: FileUp, path: '/cargar-bases' },
   { label: 'Cronograma', icon: CalendarDays, path: '/cronograma' },
   { label: 'Control licitación', icon: ClipboardCheck, path: '/licitacion' },
   { label: 'IA Parse', icon: FileSearch, path: '/ai/parse' },
