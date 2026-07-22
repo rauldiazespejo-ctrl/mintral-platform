@@ -43,8 +43,20 @@ function checksum(bytes: Buffer) {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
+function isValidBase64(value: string) {
+  if (!value || value.length > MAX_BASE64_CHARS || value.length % 4 !== 0) return false;
+  const paddingStart = value.endsWith("==") ? value.length - 2 : value.endsWith("=") ? value.length - 1 : value.length;
+  for (let index = 0; index < paddingStart; index += 1) {
+    const code = value.charCodeAt(index);
+    const valid = (code >= 65 && code <= 90) || (code >= 97 && code <= 122) || (code >= 48 && code <= 57) || code === 43 || code === 47;
+    if (!valid) return false;
+  }
+  for (let index = paddingStart; index < value.length; index += 1) if (value.charCodeAt(index) !== 61) return false;
+  return true;
+}
+
 function decodeBase64(value: string) {
-  if (!value || value.length > MAX_BASE64_CHARS || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(value)) {
+  if (!isValidBase64(value)) {
     throw new TRPCError({ code: "BAD_REQUEST", message: "El archivo no contiene Base64 válido" });
   }
   const bytes = Buffer.from(value, "base64");

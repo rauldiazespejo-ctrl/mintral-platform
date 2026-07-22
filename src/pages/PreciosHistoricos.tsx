@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { trpc } from '@/lib/trpc';
 import { useAuth } from '@/hooks/useAuth';
 import { parseHistoricalPriceCsv } from '@/lib/historicalPriceCsv';
+import { ItemizedImporter } from '@/components/ItemizedImporter';
 
 export default function PreciosHistoricos() {
   const { organization } = useAuth();
@@ -22,6 +23,7 @@ export default function PreciosHistoricos() {
   const refresh = () => utils.historicalPrices.list.invalidate();
   return <div className="space-y-5">
     <div><h1 className="text-xl font-semibold">Precios históricos</h1><p className="text-xs text-muted-foreground">Catálogo verificable de la organización. Cada registro exige fecha y fuente.</p></div>
+    <ItemizedImporter />
     <form onSubmit={async (event) => { event.preventDefault(); try { await create.mutateAsync({ resourceName, category, unit, price, currency, region: region || undefined, source, observedAt }); await refresh(); setResourceName(''); setPrice(''); setSource(''); toast.success('Precio histórico guardado'); } catch (error) { toast.error(error instanceof Error ? error.message : 'No fue posible guardar'); } }} className="grid md:grid-cols-4 gap-3 border rounded-lg p-4">
       <Input required value={resourceName} onChange={(event) => setResourceName(event.target.value)} placeholder="Recurso" />
       <Input required value={category} onChange={(event) => setCategory(event.target.value)} placeholder="Categoría" />

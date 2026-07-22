@@ -63,7 +63,7 @@ export function securityHeaders(): MiddlewareHandler {
     c.header('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload')
     c.header(
       'Content-Security-Policy',
-      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://api.kimi.ai https://api.openai.com https://*.kimi.ai; frame-ancestors 'none'; base-uri 'self'; form-action 'self';"
+      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' https://api.kimi.ai https://api.openai.com https://*.kimi.ai; frame-ancestors 'none'; base-uri 'self'; form-action 'self';"
     )
     await next()
   }

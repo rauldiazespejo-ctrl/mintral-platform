@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import JSZip from "jszip";
 import { PDFDocument, StandardFonts } from "pdf-lib";
+import { randomBytes } from "node:crypto";
 import { extractUploadedDocument } from "../lib/document-extractor";
 
 async function pdfBase64() {
@@ -30,6 +31,15 @@ describe("binary document extraction", () => {
     expect(result.content).toContain("Contrato Mintral 2026");
     expect(result.content).toContain("Requisitos tecnicos y comerciales");
   });
+
+  it("validates and extracts a near-limit Base64 payload without overflowing the stack", async () => {
+    const document = await PDFDocument.create();
+    document.addPage().drawText("Documento técnico de gran tamaño");
+    await document.attach(randomBytes(3_500_000), "evidencia.bin", { mimeType: "application/octet-stream" });
+    const base64 = Buffer.from(await document.save()).toString("base64");
+    expect(base64.length).toBeGreaterThan(4_000_000);
+    await expect(extractUploadedDocument({ fileName: "evidencia.pdf", mimeType: "application/pdf", base64 })).resolves.toMatchObject({ pageCount: 1 });
+  }, 20_000);
 
   it("extracts paragraphs from a valid DOCX package", async () => {
     const result = await extractUploadedDocument({
