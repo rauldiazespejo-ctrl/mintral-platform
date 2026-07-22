@@ -8,6 +8,7 @@ import { reportRouter } from "./report-router";
 import { organizationRouter } from "./organization-router";
 import { historicalPriceRouter } from "./price-router";
 import { tenderRouter } from "./tender-router";
+import { itemizedRouter } from "./itemized-router";
 
 export const appRouter = createRouter({
   ping: publicQuery.query(() => ({ ok: true, ts: Date.now() })),
@@ -25,6 +26,7 @@ export const appRouter = createRouter({
   organization: organizationRouter,
   historicalPrices: historicalPriceRouter,
   tender: tenderRouter,
+  itemized: itemizedRouter,
 });
 
 export type AppRouter = typeof appRouter;

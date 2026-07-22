@@ -22,6 +22,7 @@ describe("HTTP security middleware", () => {
     expect(response.headers.get("x-content-type-options")).toBe("nosniff");
     expect(response.headers.get("x-frame-options")).toBe("DENY");
     expect(response.headers.get("content-security-policy")).not.toContain("script-src 'self' 'unsafe-inline'");
+    expect(response.headers.get("content-security-policy")).toContain("font-src 'self' data:");
     expect(response.headers.get("x-correlation-id")).toBeTruthy();
   });
 
