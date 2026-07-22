@@ -13,7 +13,33 @@ on:
 jobs:
   quality:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: mintral
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d mintral"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/mintral
+      APP_ID: mintral-e2e
+      KIMI_CLIENT_SECRET: local-e2e-provider-secret
+      KIMI_AUTH_URL: https://example.invalid/oauth
+      KIMI_OPEN_URL: https://example.invalid/api
+      OAUTH_REDIRECT_URI: https://example.invalid/api/oauth/callback
+      SESSION_SECRET: mintral-e2e-session-secret-with-more-than-32-characters
+      ADMIN_EMAIL: e2e@mintral.local
+      ADMIN_PASSWORD_HASH: 'scrypt$00112233445566778899aabbccddeeff$eafd241047726400f18bc23e7b1b84e24f3302f8c586c12d8c9152f95b58a0105e1384f8e084560716ca984397be7442d98a2efa1bc068bd5da6d5775087334a'
+      ADMIN_NAME: Administrador E2E
+      OWNER_UNION_ID: local:e2e@mintral.local
+      CORS_ORIGIN: http://127.0.0.1:3000
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -25,6 +51,8 @@ jobs:
       - run: npm run check
       - run: npm run test:coverage
       - run: npm run test:integration
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
 
   build:
     needs: quality

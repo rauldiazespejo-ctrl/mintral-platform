@@ -27,6 +27,10 @@ describe('responsive navigation', () => {
   it('opens the mobile menu and navigates to secondary modules', async () => {
     render(<MemoryRouter initialEntries={['/']}><MobileNav /><LocationProbe /></MemoryRouter>);
     fireEvent.click(screen.getByText('Menú'));
+    expect(screen.getByText('Cargar bases')).toBeTruthy();
+    fireEvent.click(screen.getByText('Cargar bases'));
+    expect(screen.getByTestId('location').textContent).toBe('/cargar-bases');
+    fireEvent.click(screen.getByText('Menú'));
     expect(screen.getByText('Cronograma')).toBeTruthy();
     fireEvent.click(screen.getByText('Cronograma'));
     expect(screen.getByTestId('location').textContent).toBe('/cronograma');

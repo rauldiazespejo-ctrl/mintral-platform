@@ -26,4 +26,18 @@ describe("local tender extraction", () => {
   it("does not classify an unrelated document as a tender", () => {
     expect(extractTenderFactsLocally(["Acta de reunión sin información de licitación"])).toEqual({ facts: [], issues: [] });
   });
+
+  it("extracts generic tender identity, obligations and currency outside the CDA format", () => {
+    const result = extractTenderFactsLocally([
+      "TÉRMINOS DE REFERENCIA\nCódigo: RFP-MIN-2026-44\nNombre del servicio: Mantención integral de planta\nMandante: Compañía Minera Norte\nDuración: 24 meses\nMoneda: USD\nEl contratista deberá entregar un plan HSEQ aprobado antes de movilizar.",
+    ]);
+    expect(result.facts).toEqual(expect.arrayContaining([
+      expect.objectContaining({ entityType: "proyecto", fieldName: "codigo", valueJson: "RFP-MIN-2026-44" }),
+      expect.objectContaining({ entityType: "proyecto", fieldName: "nombre", valueJson: "Mantención integral de planta" }),
+      expect.objectContaining({ entityType: "valor_economico", fieldName: "moneda", valueJson: "USD" }),
+      expect.objectContaining({ entityType: "requisito_general" }),
+    ]));
+    expect(result.issues).not.toEqual(expect.arrayContaining([expect.objectContaining({ description: expect.stringContaining("moneda: no informado") })]));
+    expect(result.issues).toEqual(expect.arrayContaining([expect.objectContaining({ category: "bloqueo_valorizacion" })]));
+  });
 });

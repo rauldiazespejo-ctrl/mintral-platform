@@ -40,7 +40,7 @@ export const budgetRouter = createRouter({
       const [item] = await tx.insert(budgetItems).values({
         projectId: input.projectId, wbsNodeId: wbs.id, description: input.description, unit: input.unit,
         quantity: input.quantity === null ? null : String(input.quantity), unitPrice: input.unitPrice === null ? null : String(input.unitPrice), totalPrice: total === null ? null : String(total),
-        currency: input.currency?.toUpperCase() ?? null, source: input.source, validationStatus: "pendiente_revision",
+        currency: input.currency?.toUpperCase() ?? null, source: input.source, validationStatus: "pendiente_revision", createdBy: ctx.user!.id,
       }).returning();
       return item;
     });
@@ -60,6 +60,9 @@ export const budgetRouter = createRouter({
       currency: input.currency?.toUpperCase() ?? null,
       source: input.source,
       validationStatus: "pendiente_revision",
+      createdBy: ctx.user!.id,
+      reviewedBy: null,
+      reviewedAt: null,
       updatedAt: new Date(),
     }).where(and(eq(budgetItems.id, input.id), eq(budgetItems.projectId, input.projectId))).returning();
     if (!item) throw new TRPCError({ code: "NOT_FOUND" });
@@ -67,7 +70,13 @@ export const budgetRouter = createRouter({
   }),
   approve: reviewerProcedure.input(z.object({ id: z.number().int().positive(), projectId: z.number().int().positive() })).mutation(async ({ input, ctx }) => {
     await requireOrganizationProject(input.projectId, ctx.organizationId!);
-    const [item] = await getDb().update(budgetItems).set({ validationStatus: "aprobado" }).where(and(eq(budgetItems.id, input.id), eq(budgetItems.projectId, input.projectId))).returning();
+    const [candidate] = await getDb().select().from(budgetItems).where(and(eq(budgetItems.id, input.id), eq(budgetItems.projectId, input.projectId)));
+    if (!candidate) throw new TRPCError({ code: "NOT_FOUND" });
+    if (candidate.createdBy === ctx.user!.id) throw new TRPCError({ code: "FORBIDDEN", message: "El autor de una partida no puede aprobar su propia valorización" });
+    if (!candidate.unit || candidate.quantity === null || candidate.unitPrice === null || candidate.totalPrice === null || !candidate.currency || !candidate.source) {
+      throw new TRPCError({ code: "PRECONDITION_FAILED", message: "La partida requiere unidad, cantidad, precio, moneda, total y fuente antes de aprobar" });
+    }
+    const [item] = await getDb().update(budgetItems).set({ validationStatus: "aprobado", reviewedBy: ctx.user!.id, reviewedAt: new Date() }).where(and(eq(budgetItems.id, input.id), eq(budgetItems.projectId, input.projectId))).returning();
     if (!item) throw new TRPCError({ code: "NOT_FOUND" });
     return item;
   }),
@@ -102,7 +111,7 @@ export const apuRouter = createRouter({
     const [resource] = await getDb().insert(apuResources).values({
       budgetItemId: input.budgetItemId, type: input.type, description: input.description, unit: input.unit,
       quantity: input.quantity === null ? null : String(input.quantity), unitPrice: input.unitPrice === null ? null : String(input.unitPrice), totalPrice: input.quantity === null || input.unitPrice === null ? null : String(input.quantity * input.unitPrice),
-      currency: input.currency?.toUpperCase() ?? null, source: input.source, validationStatus: "pendiente_revision",
+      currency: input.currency?.toUpperCase() ?? null, source: input.source, validationStatus: "pendiente_revision", createdBy: ctx.user!.id,
     }).returning();
     return resource;
   }),
@@ -125,13 +134,22 @@ export const apuRouter = createRouter({
       currency: input.currency?.toUpperCase() ?? null,
       source: input.source,
       validationStatus: "pendiente_revision",
+      createdBy: ctx.user!.id,
+      reviewedBy: null,
+      reviewedAt: null,
     }).where(and(eq(apuResources.id, input.id), eq(apuResources.budgetItemId, input.budgetItemId))).returning();
     if (!resource) throw new TRPCError({ code: "NOT_FOUND" });
     return resource;
   }),
   approve: reviewerProcedure.input(z.object({ id: z.number().int().positive(), projectId: z.number().int().positive(), budgetItemId: z.number().int().positive() })).mutation(async ({ input, ctx }) => {
     await requireOrganizationProject(input.projectId, ctx.organizationId!);
-    const [resource] = await getDb().update(apuResources).set({ validationStatus: "aprobado" }).where(and(eq(apuResources.id, input.id), eq(apuResources.budgetItemId, input.budgetItemId))).returning();
+    const [candidate] = await getDb().select().from(apuResources).where(and(eq(apuResources.id, input.id), eq(apuResources.budgetItemId, input.budgetItemId)));
+    if (!candidate) throw new TRPCError({ code: "NOT_FOUND" });
+    if (candidate.createdBy === ctx.user!.id) throw new TRPCError({ code: "FORBIDDEN", message: "El autor de un recurso APU no puede aprobar su propia valorización" });
+    if (!candidate.unit || candidate.quantity === null || candidate.unitPrice === null || candidate.totalPrice === null || !candidate.currency || !candidate.source) {
+      throw new TRPCError({ code: "PRECONDITION_FAILED", message: "El recurso APU requiere unidad, cantidad, precio, moneda, total y fuente antes de aprobar" });
+    }
+    const [resource] = await getDb().update(apuResources).set({ validationStatus: "aprobado", reviewedBy: ctx.user!.id, reviewedAt: new Date() }).where(and(eq(apuResources.id, input.id), eq(apuResources.budgetItemId, input.budgetItemId))).returning();
     if (!resource) throw new TRPCError({ code: "NOT_FOUND" });
     return resource;
   }),
@@ -223,7 +241,7 @@ export const documentRouter = createRouter({
         status: "borrador_validacion",
         classification,
         checksumSha256: extracted.checksumSha256,
-        extractionMethod: "local_unpdf_rules_v1",
+        extractionMethod: `${extracted.extractionMethod}_rules_v1`,
         externalProcessingAllowed: classification === "publico" && input.externalProcessingAllowed,
         sourceType: extracted.sourceType,
         sourceSize: extracted.sourceSize,
@@ -257,11 +275,51 @@ export const documentRouter = createRouter({
     ]);
     return { document, facts, issues };
   }),
+  reviewFact: reviewerProcedure.input(z.object({
+    documentId: z.number().int().positive(),
+    factId: z.number().int().positive(),
+    status: z.enum(["aprobado", "rechazado"]),
+    valueJson: z.json().optional(),
+  })).mutation(async ({ input, ctx }) => {
+    const [document] = await getDb().select({ id: documents.id }).from(documents).where(and(eq(documents.id, input.documentId), eq(documents.organizationId, ctx.organizationId!)));
+    if (!document) throw new TRPCError({ code: "NOT_FOUND" });
+    const [fact] = await getDb().select().from(extractedFacts).where(and(eq(extractedFacts.id, input.factId), eq(extractedFacts.documentId, input.documentId), eq(extractedFacts.organizationId, ctx.organizationId!)));
+    if (!fact) throw new TRPCError({ code: "NOT_FOUND" });
+    if (fact.createdBy === ctx.user!.id) throw new TRPCError({ code: "FORBIDDEN", message: "El autor de la extracción no puede revisar su propio hecho" });
+    const [updated] = await getDb().update(extractedFacts).set({
+      validationStatus: input.status,
+      ...(input.valueJson !== undefined ? { valueJson: input.valueJson, provenanceKind: "ingreso_usuario" as const } : {}),
+      reviewedBy: ctx.user!.id,
+      reviewedAt: new Date(),
+    }).where(eq(extractedFacts.id, input.factId)).returning();
+    return updated;
+  }),
+  resolveIssue: reviewerProcedure.input(z.object({
+    documentId: z.number().int().positive(),
+    issueId: z.number().int().positive(),
+    resolution: z.string().trim().min(5).max(2000),
+  })).mutation(async ({ input, ctx }) => {
+    const [issue] = await getDb().update(dataQualityIssues).set({ status: "resuelta", resolution: input.resolution, resolvedBy: ctx.user!.id, resolvedAt: new Date() })
+      .where(and(eq(dataQualityIssues.id, input.issueId), eq(dataQualityIssues.documentId, input.documentId), eq(dataQualityIssues.organizationId, ctx.organizationId!))).returning();
+    if (!issue) throw new TRPCError({ code: "NOT_FOUND" });
+    return issue;
+  }),
   approve: reviewerProcedure.input(z.object({ id: z.number().int().positive(), createProject: z.boolean().default(false) })).mutation(async ({ input, ctx }) => {
     return getDb().transaction(async tx => {
       const [document] = await tx.select().from(documents).where(and(eq(documents.id, input.id), eq(documents.organizationId, ctx.organizationId!)));
       if (!document) throw new TRPCError({ code: "NOT_FOUND" });
+      if (document.uploadedBy === ctx.user!.id) throw new TRPCError({ code: "FORBIDDEN", message: "Quien cargó el documento no puede otorgar la aprobación documental G1" });
       const facts = await tx.select().from(extractedFacts).where(and(eq(extractedFacts.documentId, input.id), eq(extractedFacts.organizationId, ctx.organizationId!)));
+      if (!facts.length) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "El documento no contiene hechos estructurados para revisar" });
+      const pendingFacts = facts.filter(fact => fact.validationStatus !== "aprobado");
+      if (pendingFacts.length) throw new TRPCError({ code: "PRECONDITION_FAILED", message: `G1 bloqueada: ${pendingFacts.length} hechos aún no están aprobados individualmente` });
+      const openCritical = await tx.select({ id: dataQualityIssues.id }).from(dataQualityIssues).where(and(
+        eq(dataQualityIssues.documentId, input.id),
+        eq(dataQualityIssues.organizationId, ctx.organizationId!),
+        eq(dataQualityIssues.severity, "critica"),
+        eq(dataQualityIssues.status, "abierta"),
+      ));
+      if (openCritical.length) throw new TRPCError({ code: "PRECONDITION_FAILED", message: `G1 bloqueada: existen ${openCritical.length} observaciones críticas abiertas` });
       let projectId = document.projectId;
       if (input.createProject && !projectId) {
         const value = (entityType: string, fieldName: string) => facts.find(fact => fact.entityType === entityType && fact.fieldName === fieldName)?.valueJson;
@@ -291,7 +349,6 @@ export const documentRouter = createRouter({
       }
       const reviewedAt = new Date();
       await tx.update(documents).set({ status: "aprobado", reviewedBy: ctx.user!.id, reviewedAt }).where(eq(documents.id, document.id));
-      await tx.update(extractedFacts).set({ validationStatus: "aprobado", reviewedBy: ctx.user!.id, reviewedAt }).where(eq(extractedFacts.documentId, document.id));
       return { success: true, projectId };
     });
   }),

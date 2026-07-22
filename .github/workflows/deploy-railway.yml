@@ -1,7 +1,9 @@
 name: Deploy to Railway
 
 on:
-  push:
+  workflow_run:
+    workflows: ["CI/CD"]
+    types: [completed]
     branches: [main]
 
 permissions:
@@ -12,29 +14,15 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  quality:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: npm
-      - run: npm ci
-      - run: npm run check
-      - run: npm run lint -- --max-warnings=0
-      - run: npm test
-      - run: npm run test:integration
-      - run: npm run build
-
   deploy:
-    needs: quality
+    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: production
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -43,6 +31,15 @@ jobs:
       - name: Link and Deploy
         run: |
           railway link --project mintral-platform --environment production
-          railway up --service mintral-app --detach
+          railway up --service mintral-app --ci
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+      - name: Verify deployed commit readiness
+        run: |
+          for _ in {1..20}; do
+            if curl --fail --silent --show-error https://mintral-app-production.up.railway.app/ready; then
+              exit 0
+            fi
+            sleep 10
+          done
+          exit 1

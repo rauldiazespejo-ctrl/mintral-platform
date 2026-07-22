@@ -17,6 +17,8 @@ FROM node:20-alpine AS production
 WORKDIR /app
 ENV NODE_ENV=production
 
+RUN apk add --no-cache poppler-utils tesseract-ocr tesseract-ocr-data-spa tesseract-ocr-data-eng
+
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/db/migrations-v2 ./db/migrations-v2
 COPY --from=builder /app/package*.json ./

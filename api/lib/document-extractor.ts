@@ -1,5 +1,10 @@
 import { TRPCError } from "@trpc/server";
 import { createHash } from "node:crypto";
+import { execFile } from "node:child_process";
+import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { promisify } from "node:util";
 import JSZip from "jszip";
 import mammoth from "mammoth";
 import { extractText, getDocumentProxy } from "unpdf";
@@ -18,8 +23,11 @@ export type ExtractedDocument = {
   sourceSize: number;
   pageCount: number | null;
   checksumSha256: string;
+  extractionMethod: "local_pdf_text" | "local_ocr_tesseract" | "local_docx_text";
   detectedClassification: "publico" | "interno" | "confidencial" | "desconocido";
 };
+
+const execFileAsync = promisify(execFile);
 
 function detectClassification(content: string): ExtractedDocument["detectedClassification"] {
   // Use explicit document markings near the cover/header. Section titles such as
@@ -69,7 +77,12 @@ async function extractPdf(bytes: Buffer): Promise<ExtractedDocument> {
       throw new TRPCError({ code: "PAYLOAD_TOO_LARGE", message: "El PDF supera el máximo de 500 páginas" });
     }
     const result = await extractText(document);
-    const pages = result.text.map(normalizeExtractedText);
+    let pages = result.text.map(normalizeExtractedText);
+    let extractionMethod: ExtractedDocument["extractionMethod"] = "local_pdf_text";
+    if (!normalizeExtractedText(pages.join("\n")).length) {
+      pages = await extractPdfWithLocalOcr(bytes);
+      extractionMethod = "local_ocr_tesseract";
+    }
     const content = cleanExtractedText(pages.join("\n\n"));
     return {
       content,
@@ -78,10 +91,34 @@ async function extractPdf(bytes: Buffer): Promise<ExtractedDocument> {
       sourceSize: bytes.length,
       pageCount: result.totalPages,
       checksumSha256: checksum(bytes),
+      extractionMethod,
       detectedClassification: detectClassification(content),
     };
   } finally {
     await document.destroy();
+  }
+}
+
+async function extractPdfWithLocalOcr(bytes: Buffer) {
+  const directory = await mkdtemp(path.join(tmpdir(), "mintral-ocr-"));
+  const pdfPath = path.join(directory, "source.pdf");
+  const outputPrefix = path.join(directory, "page");
+  try {
+    await writeFile(pdfPath, bytes);
+    await execFileAsync("pdftoppm", ["-png", "-r", "200", pdfPath, outputPrefix], { timeout: 120_000, maxBuffer: 2 * 1024 * 1024 });
+    const images = (await readdir(directory)).filter(name => /^page-\d+\.png$/.test(name)).sort((a, b) => Number(a.match(/\d+/)?.[0]) - Number(b.match(/\d+/)?.[0]));
+    if (!images.length) throw new Error("OCR renderer produced no pages");
+    const pages: string[] = [];
+    for (const image of images) {
+      const { stdout } = await execFileAsync("tesseract", [path.join(directory, image), "stdout", "-l", "spa+eng", "--psm", "6"], { timeout: 60_000, maxBuffer: 2 * 1024 * 1024 });
+      pages.push(normalizeExtractedText(stdout));
+    }
+    if (!normalizeExtractedText(pages.join("\n")).length) throw new Error("OCR produced empty text");
+    return pages;
+  } catch (error) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: `El PDF no contiene texto y el OCR local no pudo procesarlo: ${error instanceof Error ? error.message : "error desconocido"}` });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
   }
 }
 
@@ -114,6 +151,7 @@ async function extractDocx(bytes: Buffer): Promise<ExtractedDocument> {
     sourceSize: bytes.length,
     pageCount: null,
     checksumSha256: checksum(bytes),
+    extractionMethod: "local_docx_text",
     detectedClassification: detectClassification(content),
   };
 }
