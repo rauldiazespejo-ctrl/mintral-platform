@@ -1,7 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
-import { budgetItems, complianceRequirements, dataQualityIssues, documents, projectGates, projects, tenderControls } from "../db/schema";
+import { activities, budgetItems, complianceRequirements, dataQualityIssues, documentPages, documents, projectGates, projects, tenderControls, wbsNodes } from "../db/schema";
 import { requireOrganizationProject } from "./lib/authorization";
 import { authedQuery, createRouter, estimatorProcedure, reviewerProcedure } from "./middleware";
 import { getDb } from "./queries/connection";
@@ -179,5 +179,178 @@ export const tenderRouter = createRouter({
     ];
     const safeName = project.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase() || `proyecto-${input.projectId}`;
     return { fileName: `expediente-${safeName}.md`, mimeType: "text/markdown;charset=utf-8" as const, content: lines.join("\n") };
+  }),
+
+  analyze: estimatorProcedure.input(z.object({
+    documentId: z.number().int().positive(),
+    projectId: z.number().int().positive().optional(),
+  })).mutation(async ({ input, ctx }) => {
+    const db = getDb();
+
+    const [doc] = await db.select().from(documents).where(
+      and(eq(documents.id, input.documentId), eq(documents.organizationId, ctx.organizationId!)),
+    );
+    if (!doc) throw new TRPCError({ code: "NOT_FOUND", message: "Documento no encontrado" });
+
+    if (doc.classification === "publico") {
+      throw new TRPCError({
+        code: "FORBIDDEN",
+        message: "Documentos públicos deben procesarse en Análisis de pliegos. Este endpoint es para documentos internos/confidenciales.",
+      });
+    }
+
+    const pages = await db.select().from(documentPages)
+      .where(eq(documentPages.documentId, input.documentId))
+      .orderBy(asc(documentPages.pageNumber));
+
+    if (!pages.length) {
+      throw new TRPCError({ code: "PRECONDITION_FAILED", message: "El documento no tiene páginas extraídas. Recárguelo." });
+    }
+
+    const { extractTenderWithAI } = await import("./lib/tender-ai-extractor");
+    const { extraction, metadata } = await extractTenderWithAI(
+      { id: doc.id, name: doc.name, checksumSha256: doc.checksumSha256 },
+      pages,
+    );
+
+    let pid = input.projectId ?? doc.projectId;
+    if (!pid && extraction.proyecto.nombre) {
+      const [c] = await db.insert(projects).values({
+        organizationId: ctx.organizationId!,
+        name: extraction.proyecto.nombre,
+        client: extraction.proyecto.mandante,
+        region: extraction.proyecto.region,
+        comuna: extraction.proyecto.comuna,
+        altitud: extraction.proyecto.altitud,
+        type: extraction.proyecto.tipo,
+        turno: extraction.proyecto.turno,
+        status: "borrador",
+        dataStatus: "pendiente_revision",
+        sourceLabel: `${doc.name} · SHA-256 ${doc.checksumSha256?.slice(0, 16) ?? "pendiente"}`,
+        createdBy: ctx.user!.unionId,
+      }).returning({ id: projects.id });
+      pid = c.id;
+      await db.update(documents).set({ projectId: pid }).where(eq(documents.id, doc.id));
+    }
+
+    if (!pid) {
+      throw new TRPCError({ code: "PRECONDITION_FAILED", message: "No se pudo determinar un proyecto. Cree uno manualmente o asegúrese de que el documento contenga el nombre del proyecto." });
+    }
+
+    await requireOrganizationProject(pid, ctx.organizationId!);
+
+    let requisitosCreados = 0;
+    if (extraction.requisitos.length) {
+      await db.insert(complianceRequirements).values(
+        extraction.requisitos.map(r => ({
+          projectId: pid,
+          organizationId: ctx.organizationId!,
+          code: r.codigo,
+          area: r.area,
+          requirement: r.descripcion,
+          mandatory: r.obligatorio,
+          evidence: r.evidenciaSugerida,
+          sourceDocumentId: doc.id,
+          sourcePage: r.paginaFuente,
+          status: "pendiente_revision" as const,
+          rfiStatus: "no_requerida" as const,
+          createdBy: ctx.user!.id,
+        })),
+      );
+      requisitosCreados = extraction.requisitos.length;
+    }
+
+    let partidasCreadas = 0;
+    for (const cap of extraction.presupuesto) {
+      let [wbs] = await db.select({ id: wbsNodes.id }).from(wbsNodes)
+        .where(and(eq(wbsNodes.projectId, pid), eq(wbsNodes.code, cap.codigoCapitulo)));
+      if (!wbs) {
+        [wbs] = await db.insert(wbsNodes).values({
+          projectId: pid,
+          code: cap.codigoCapitulo,
+          name: cap.capitulo,
+          type: "capitulo",
+        }).returning({ id: wbsNodes.id });
+      }
+
+      if (cap.partidas.length) {
+        await db.insert(budgetItems).values(
+          cap.partidas.map(p => ({
+            projectId: pid,
+            wbsNodeId: wbs.id,
+            description: `${p.codigo} · ${p.descripcion}`,
+            unit: p.unidad,
+            quantity: p.cantidad !== null ? String(p.cantidad) : null,
+            unitPrice: null,
+            totalPrice: null,
+            currency: null,
+            source: `${doc.name} · SHA-256 ${doc.checksumSha256?.slice(0, 16)}`,
+            sourceDocumentId: doc.id,
+            validationStatus: "pendiente_revision" as const,
+            createdBy: ctx.user!.id,
+          })),
+        );
+        partidasCreadas += cap.partidas.length;
+      }
+    }
+
+    let riesgosCreados = 0;
+    if (extraction.riesgos.length) {
+      await db.insert(dataQualityIssues).values(
+        extraction.riesgos.map(r => ({
+          organizationId: ctx.organizationId!,
+          documentId: doc.id,
+          category: `riesgo_${r.categoria}`,
+          severity: (r.severidad === "alta" ? "critica" : r.severidad === "media" ? "advertencia" : "informativa") as "critica" | "advertencia" | "informativa",
+          description: `${r.descripcion}\n\nMitigación: ${r.mitigacion}`,
+          status: "abierta",
+        })),
+      );
+      riesgosCreados = extraction.riesgos.length;
+    }
+
+    await db.insert(activities).values({
+      projectId: pid,
+      userName: ctx.user!.name,
+      action: "analyzed",
+      description: `Análisis IA de "${doc.name}": ${requisitosCreados} requisitos, ${partidasCreadas} partidas, ${riesgosCreados} riesgos · Proveedor: ${metadata.provider} · ${metadata.processingTimeMs}ms`,
+    });
+
+    await db.update(documents).set({
+      extractionMethod: `ai_${metadata.provider}_v1`,
+    }).where(eq(documents.id, doc.id));
+
+    return {
+      projectId: pid,
+      extraction: {
+        proyecto: extraction.proyecto,
+        resumen: {
+          requisitos: requisitosCreados,
+          partidas: partidasCreadas,
+          riesgos: riesgosCreados,
+          garantias: extraction.garantias.length,
+          hitos: extraction.hitos.length,
+          criteriosEvaluacion: extraction.criteriosEvaluacion.length,
+          documentacionRequerida: extraction.documentacionRequerida.length,
+          camposNoInformados: extraction.camposNoInformados,
+        },
+        metadata,
+      },
+    };
+  }),
+
+  enrichBudget: estimatorProcedure.input(z.object({
+    projectId: z.number().int().positive(),
+  })).mutation(async ({ input, ctx }) => {
+    await requireOrganizationProject(input.projectId, ctx.organizationId!);
+    const { enrichBudgetWithHistoricalPrices } = await import("./lib/tender-enricher");
+    const result = await enrichBudgetWithHistoricalPrices(input.projectId, ctx.organizationId!);
+    await getDb().insert(activities).values({
+      projectId: input.projectId,
+      userName: ctx.user!.name,
+      action: "enriched",
+      description: `Valorización automática: ${result.enriched}/${result.total} partidas enriquecidas, ${result.pendingRealData} pendientes datos reales, ${result.noReference} sin referencia`,
+    });
+    return result;
   }),
 });
