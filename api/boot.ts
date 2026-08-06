@@ -66,16 +66,29 @@ if (env.isProduction) {
   const { serveStaticFiles } = await import("./lib/vite");
   serveStaticFiles(app);
 
-  const migrationsFolder = process.env.MIGRATIONS_FOLDER ?? "db/migrations-v2";
-  await migrate(getDb(), { migrationsFolder });
-  console.log(`[db] Migrations applied from ${migrationsFolder}`);
-  const { processDueReportJobs } = await import("./report-router");
+  // Migrations on boot are convenient for single-instance deploys but race
+  // when multiple instances start together. Set MIGRATE_ON_BOOT=false and run
+  // `npm run db:migrate` as a release/pre-deploy step instead.
+  if (process.env.MIGRATE_ON_BOOT !== "false") {
+    const migrationsFolder = process.env.MIGRATIONS_FOLDER ?? "db/migrations-v2";
+    await migrate(getDb(), { migrationsFolder });
+    console.log(`[db] Migrations applied from ${migrationsFolder}`);
+  }
+  const { processDueReportJobs, purgeOldReportJobs } = await import("./report-router");
   const processReports = () => processDueReportJobs().then(result => {
     if (result.claimed) console.log(`[reports] processed=${result.completed} failed=${result.failed}`);
   }).catch(error => console.error("[reports] queue error", error));
   void processReports();
   const reportWorker = setInterval(processReports, 30_000);
   reportWorker.unref();
+  // Daily housekeeping: drop finished report jobs older than 30 days so the
+  // base64 payloads do not bloat the database.
+  const purgeReports = () => purgeOldReportJobs().then(result => {
+    if (result.removed) console.log(`[reports] purged=${result.removed}`);
+  }).catch(error => console.error("[reports] purge error", error));
+  void purgeReports();
+  const purgeWorker = setInterval(purgeReports, 24 * 60 * 60 * 1000);
+  purgeWorker.unref();
 
   const port = parseInt(process.env.PORT || "3000");
   const server = serve({ fetch: app.fetch, port }, () => {
@@ -84,6 +97,7 @@ if (env.isProduction) {
   const shutdown = (signal: string) => {
     console.log(`[server] ${signal} received, shutting down`);
     clearInterval(reportWorker);
+    clearInterval(purgeWorker);
     server.close(() => process.exit(0));
     setTimeout(() => process.exit(1), 10_000).unref();
   };
