@@ -1,0 +1,25 @@
+app = 'mintral-platform'
+primary_region = 'scl'
+
+[build]
+  dockerfile = 'Dockerfile'
+
+[env]
+  NODE_ENV = 'production'
+  PORT = '3000'
+  OAUTH_REDIRECT_URI = 'https://mintral-platform.fly.dev/api/oauth/callback'
+  KIMI_AUTH_URL = 'https://kimi.com'
+  KIMI_OPEN_URL = 'https://kimi.com'
+
+[http_service]
+  internal_port = 3000
+  force_https = true
+  auto_stop_machines = 'stop'
+  auto_start_machines = true
+  min_machines_running = 0
+  processes = ['app']
+
+[[vm]]
+  cpu_kind = 'shared'
+  cpus = 1
+  memory_mb = 512
