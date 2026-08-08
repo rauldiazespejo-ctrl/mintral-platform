@@ -1,17 +1,34 @@
+import { createRequire } from 'node:module'
 import type { Context, MiddlewareHandler, Next } from 'hono'
 import type { ContentfulStatusCode } from 'hono/utils/http-status'
 import { rateLimiter } from 'hono-rate-limiter'
 import { logger as pinoLogger, auditLogger } from './logger'
 
+// ESM-safe require for the optional Redis integration (only used when
+// REDIS_URL is set; keeps the dependency out of the base install).
+const require = createRequire(import.meta.url)
+
 /* ------------------------------------------------------------------ */
 /*  Rate Limiting                                                     */
 /* ------------------------------------------------------------------ */
+
+// Shared store factory: with REDIS_URL configured, limits are enforced
+// cluster-wide (multi-instance / rolling deploys); otherwise each process
+// keeps its own in-memory counters (single-instance deployments).
+function sharedStore(windowMs: number) {
+  const url = process.env.REDIS_URL
+  if (!url) return undefined
+  // Lazy require so local development without Redis never loads ioredis.
+  const { RedisRateLimitStore } = require('./redis-store') as typeof import('./redis-store')
+  return RedisRateLimitStore.shared(url, windowMs)
+}
 
 export const generalRateLimit = rateLimiter({
   windowMs: 60 * 1000,
   limit: 100,
   standardHeaders: true,
-  keyGenerator: (c) => c.req.header('cf-connecting-ip') || c.req.header('x-real-ip') || 'anonymous',
+  store: sharedStore(60 * 1000),
+  keyGenerator: (c) => clientIp(c),
   handler: (c) => {
     auditLogger.warn({ path: c.req.path, msg: 'Rate limit exceeded' })
     return c.json(
@@ -25,7 +42,8 @@ export const aiRateLimit = rateLimiter({
   windowMs: 60 * 1000,
   limit: 10,
   standardHeaders: true,
-  keyGenerator: (c) => c.req.header('cf-connecting-ip') || c.req.header('x-real-ip') || 'anonymous',
+  store: sharedStore(60 * 1000),
+  keyGenerator: (c) => clientIp(c),
   handler: (c) => {
     auditLogger.warn({ path: c.req.path, msg: 'AI rate limit exceeded' })
     return c.json(
@@ -39,7 +57,8 @@ export const authRateLimit = rateLimiter({
   windowMs: 15 * 60 * 1000,
   limit: 8,
   standardHeaders: true,
-  keyGenerator: (c) => c.req.header('cf-connecting-ip') || c.req.header('x-real-ip') || 'anonymous',
+  store: sharedStore(15 * 60 * 1000),
+  keyGenerator: (c) => clientIp(c),
   handler: (c) => {
     auditLogger.warn({ path: c.req.path, msg: 'Authentication rate limit exceeded' })
     return c.json(
@@ -49,6 +68,13 @@ export const authRateLimit = rateLimiter({
   },
 })
 
+// Only trust forwarding headers when the app sits behind our own proxy
+// (nginx / Cloudflare). Exposed directly, those headers are client-spoofable.
+function clientIp(c: Context): string {
+  if (process.env.TRUST_PROXY_HEADERS !== 'true') return 'anonymous'
+  return c.req.header('cf-connecting-ip') || c.req.header('x-real-ip') || 'anonymous'
+}
+
 /* ------------------------------------------------------------------ */
 /*  Security Headers (Helmet-like)                                    */
 /* ------------------------------------------------------------------ */
@@ -57,14 +83,25 @@ export function securityHeaders(): MiddlewareHandler {
   return async (c: Context, next: Next) => {
     c.header('X-Content-Type-Options', 'nosniff')
     c.header('X-Frame-Options', 'DENY')
-    c.header('X-XSS-Protection', '1; mode=block')
     c.header('Referrer-Policy', 'strict-origin-when-cross-origin')
     c.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
     c.header('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload')
-    c.header(
-      'Content-Security-Policy',
-      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' https://api.kimi.ai https://api.openai.com https://*.kimi.ai; frame-ancestors 'none'; base-uri 'self'; form-action 'self';"
-    )
+    // X-XSS-Protection intentionally omitted: deprecated and ignored by
+    // modern browsers; CSP is the effective XSS mitigation.
+    const csp = [
+      "default-src 'self'",
+      "script-src 'self'",
+      "style-src 'self' 'unsafe-inline'",
+      "img-src 'self' data:",
+      "font-src 'self' data:",
+      "connect-src 'self' https://api.kimi.ai https://api.openai.com https://*.kimi.ai",
+      "object-src 'none'",
+      "frame-ancestors 'none'",
+      "base-uri 'self'",
+      "form-action 'self'",
+      ...(process.env.NODE_ENV === 'production' ? ['upgrade-insecure-requests'] : []),
+    ].join('; ')
+    c.header('Content-Security-Policy', csp)
     await next()
   }
 }

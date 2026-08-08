@@ -412,6 +412,7 @@ export const reportJobs = pgTable("report_jobs", {
   mimeType: varchar("mime_type", { length: 100 }),
   resultBase64: text("result_base64"),
   errorMessage: text("error_message"),
+  attempts: integer("attempts").default(0).notNull(),
   createdBy: integer("created_by").references(() => users.id, { onDelete: "set null" }),
   startedAt: timestamp("started_at"),
   completedAt: timestamp("completed_at"),

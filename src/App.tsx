@@ -1,4 +1,4 @@
-import { Routes, Route } from 'react-router'
+import { Navigate, Routes, Route } from 'react-router'
 import { lazy, Suspense } from 'react'
 import Layout from './components/Layout'
 
@@ -39,8 +39,9 @@ export default function App() {
         <Route path="/cargar-bases" element={<CargarBases />} />
         <Route path="/ia/pliegos" element={<AiParse />} />
         <Route path="/ia/apus" element={<AiApu />} />
-        <Route path="/ai/parse" element={<AiParse />} />
-        <Route path="/ai/apu" element={<AiApu />} />
+        {/* Legacy English paths: redirect to the canonical Spanish routes */}
+        <Route path="/ai/parse" element={<Navigate to="/ia/pliegos" replace />} />
+        <Route path="/ai/apu" element={<Navigate to="/ia/apus" replace />} />
         <Route path="/ai/memory" element={<AiMemory />} />
         <Route path="/ai/predict" element={<AiPredict />} />
         <Route path="/parametros" element={<Parametros />} />

@@ -1,15 +1,15 @@
-import { scryptSync, timingSafeEqual } from "node:crypto";
+import { createHash, scrypt, timingSafeEqual } from "node:crypto";
+import { promisify } from "node:util";
 import type { Context } from "hono";
 import { setCookie } from "hono/cookie";
-import { isNull } from "drizzle-orm";
 import { z } from "zod";
-import { projects } from "../db/schema";
 import { Session } from "../contracts/constants";
+
+const scryptAsync = promisify(scrypt);
 import { env } from "./lib/env";
 import { getSessionCookieOptions } from "./lib/cookies";
 import { auditLogger } from "./lib/logger";
 import { signSessionToken } from "./kimi/session";
-import { getDb } from "./queries/connection";
 import { getDefaultOrganizationMembership, upsertUser } from "./queries/users";
 
 const loginSchema = z.object({
@@ -17,29 +17,33 @@ const loginSchema = z.object({
   password: z.string().min(12).max(256),
 });
 
+// Compare SHA-256 digests so the comparison length does not leak the
+// configured email's length (timingSafeEqual requires equal-length buffers).
 function safeEqual(left: string, right: string): boolean {
-  const leftBytes = Buffer.from(left);
-  const rightBytes = Buffer.from(right);
-  return leftBytes.length === rightBytes.length && timingSafeEqual(leftBytes, rightBytes);
+  const leftDigest = createHash("sha256").update(left).digest();
+  const rightDigest = createHash("sha256").update(right).digest();
+  return timingSafeEqual(leftDigest, rightDigest);
 }
 
-export function verifyScryptPassword(password: string, encodedHash: string): boolean {
+// Async scrypt keeps the (intentionally expensive) KDF off the event loop;
+// the sync variant would block every concurrent request for ~100ms per login.
+export async function verifyScryptPassword(password: string, encodedHash: string): Promise<boolean> {
   const [algorithm, saltHex, hashHex] = encodedHash.split("$");
   if (algorithm !== "scrypt" || !saltHex || !hashHex) return false;
   try {
     const expected = Buffer.from(hashHex, "hex");
     if (expected.length !== 64) return false;
-    const actual = scryptSync(password, Buffer.from(saltHex, "hex"), expected.length);
+    const actual = (await scryptAsync(password, Buffer.from(saltHex, "hex"), expected.length)) as Buffer;
     return timingSafeEqual(actual, expected);
   } catch {
     return false;
   }
 }
 
-export function verifyLocalCredentials(email: string, password: string): boolean {
+export async function verifyLocalCredentials(email: string, password: string): Promise<boolean> {
   const configuredEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase() ?? "";
   const configuredHash = process.env.ADMIN_PASSWORD_HASH ?? "";
-  const passwordMatches = verifyScryptPassword(password, configuredHash);
+  const passwordMatches = await verifyScryptPassword(password, configuredHash);
   return Boolean(configuredEmail && configuredHash)
     && safeEqual(email.trim().toLowerCase(), configuredEmail)
     && passwordMatches;
@@ -72,7 +76,7 @@ export function createLocalLoginHandler() {
   return async (c: Context) => {
     if (!getAuthMethods().local) return c.json({ error: "Acceso local no configurado" }, 503);
     const parsed = loginSchema.safeParse(await c.req.json().catch(() => null));
-    if (!parsed.success || !verifyLocalCredentials(parsed.data.email, parsed.data.password)) {
+    if (!parsed.success || !(await verifyLocalCredentials(parsed.data.email, parsed.data.password))) {
       auditLogger.warn({ msg: "Local administrator login rejected" });
       return c.json({ error: "Correo o contraseña incorrectos" }, 401);
     }
@@ -87,12 +91,6 @@ export function createLocalLoginHandler() {
     });
     const membership = await getDefaultOrganizationMembership(user.id);
     if (!membership) throw new Error("Administrator organization could not be created");
-
-    // The legacy production database predates organizations. Only the configured
-    // owner account may claim those deliberately unassigned records.
-    await getDb().update(projects)
-      .set({ organizationId: membership.organizationId, updatedAt: new Date() })
-      .where(isNull(projects.organizationId));
 
     const token = await signSessionToken({
       unionId: user.unionId,

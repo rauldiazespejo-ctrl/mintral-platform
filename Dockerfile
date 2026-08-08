@@ -22,8 +22,10 @@ RUN apk add --no-cache poppler-utils tesseract-ocr tesseract-ocr-data-spa tesser
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/db/migrations-v2 ./db/migrations-v2
 COPY --from=builder /app/package*.json ./
+COPY --from=builder /app/node_modules ./node_modules
 
-RUN npm ci --omit=dev && npm cache clean --force
+# Reuse the builder's install and strip dev deps — avoids a second full npm ci.
+RUN npm prune --omit=dev && npm cache clean --force
 
 RUN chown -R node:node /app
 USER node

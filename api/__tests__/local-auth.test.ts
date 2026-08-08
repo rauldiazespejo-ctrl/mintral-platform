@@ -16,18 +16,18 @@ afterEach(() => {
 });
 
 describe("local administrator authentication", () => {
-  it("verifies the configured scrypt password", () => {
+  it("verifies the configured scrypt password", async () => {
     const hash = passwordHash("a-secure-administrator-password");
-    expect(verifyScryptPassword("a-secure-administrator-password", hash)).toBe(true);
-    expect(verifyScryptPassword("wrong-password", hash)).toBe(false);
+    await expect(verifyScryptPassword("a-secure-administrator-password", hash)).resolves.toBe(true);
+    await expect(verifyScryptPassword("wrong-password", hash)).resolves.toBe(false);
   });
 
-  it("requires both the exact email and password", () => {
+  it("requires both the exact email and password", async () => {
     process.env.ADMIN_EMAIL = "owner@example.com";
     process.env.ADMIN_PASSWORD_HASH = passwordHash("a-secure-administrator-password");
-    expect(verifyLocalCredentials("OWNER@example.com", "a-secure-administrator-password")).toBe(true);
-    expect(verifyLocalCredentials("other@example.com", "a-secure-administrator-password")).toBe(false);
-    expect(verifyLocalCredentials("owner@example.com", "wrong-password")).toBe(false);
+    await expect(verifyLocalCredentials("OWNER@example.com", "a-secure-administrator-password")).resolves.toBe(true);
+    await expect(verifyLocalCredentials("other@example.com", "a-secure-administrator-password")).resolves.toBe(false);
+    await expect(verifyLocalCredentials("owner@example.com", "wrong-password")).resolves.toBe(false);
   });
 
   it("does not advertise placeholder OAuth credentials", () => {

@@ -12,6 +12,12 @@ docker-compose.yml
 .env.*.local
 dist
 coverage
+e2e
+docs
+.github
+playwright.config.ts
+*.md
+!CHANGELOG.md
 .vscode
 .idea
 *.swp

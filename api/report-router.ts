@@ -1,5 +1,5 @@
 import { TRPCError } from '@trpc/server';
-import { and, asc, eq, lte } from 'drizzle-orm';
+import { and, asc, eq, lt, lte, or } from 'drizzle-orm';
 import { z } from 'zod';
 import { budgetItems, projects, reportJobs } from '../db/schema';
 import { createBudgetPdf } from './lib/report';
@@ -29,6 +29,9 @@ async function buildBudgetReport(projectId: number, organizationId: number) {
   return { fileName: `presupuesto-${safeName}.pdf`, mimeType: 'application/pdf' as const, base64: Buffer.from(bytes).toString('base64') };
 }
 
+const MAX_ATTEMPTS = 3;
+const RETRY_BACKOFF_MS = [60_000, 5 * 60_000]; // 1 min, then 5 min
+
 export async function processDueReportJobs(limit = 5) {
   const due = await getDb().select({ id: reportJobs.id }).from(reportJobs)
     .where(and(eq(reportJobs.status, 'queued'), lte(reportJobs.runAt, new Date())))
@@ -44,11 +47,38 @@ export async function processDueReportJobs(limit = 5) {
       await getDb().update(reportJobs).set({ status: 'completed', fileName: file.fileName, mimeType: file.mimeType, resultBase64: file.base64, completedAt: new Date() }).where(eq(reportJobs.id, claimed.id));
       completed += 1;
     } catch (error) {
-      await getDb().update(reportJobs).set({ status: 'failed', errorMessage: error instanceof Error ? error.message.slice(0, 2000) : 'Error desconocido', completedAt: new Date() }).where(eq(reportJobs.id, claimed.id));
+      const attempts = claimed.attempts + 1;
+      const message = error instanceof Error ? error.message.slice(0, 2000) : 'Error desconocido';
+      if (attempts < MAX_ATTEMPTS) {
+        // Re-queue with backoff instead of failing permanently on the first error.
+        await getDb().update(reportJobs).set({
+          status: 'queued',
+          attempts,
+          errorMessage: message,
+          runAt: new Date(Date.now() + RETRY_BACKOFF_MS[Math.min(attempts - 1, RETRY_BACKOFF_MS.length - 1)]),
+        }).where(eq(reportJobs.id, claimed.id));
+      } else {
+        await getDb().update(reportJobs).set({ status: 'failed', attempts, errorMessage: message, completedAt: new Date() }).where(eq(reportJobs.id, claimed.id));
+      }
       failed += 1;
     }
   }
   return { claimed: due.length, completed, failed };
+}
+
+/**
+ * Housekeeping: drops finished jobs (and their base64 payloads) older than
+ * `olderThanDays`, so report results don't bloat the database forever.
+ */
+export async function purgeOldReportJobs(olderThanDays = 30) {
+  const cutoff = new Date(Date.now() - olderThanDays * 24 * 60 * 60 * 1000);
+  const removed = await getDb().delete(reportJobs)
+    .where(and(
+      or(eq(reportJobs.status, 'completed'), eq(reportJobs.status, 'failed')),
+      lt(reportJobs.createdAt, cutoff),
+    ))
+    .returning({ id: reportJobs.id });
+  return { removed: removed.length };
 }
 
 export const reportRouter = createRouter({
